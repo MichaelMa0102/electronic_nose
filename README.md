@@ -18,6 +18,10 @@ Analyze an odor at one location, transmit a digital odor representation, and rec
 
 > Version 2 is a much harder research problem. This repository currently focuses on Version 1.
 
+## Early research
+
+[July 2026 SVD and sensor-shift experiments](research/svd-sensor-shift/README.md) contains two public-data studies, with analysis code, aggregate results, and the exploratory Jacobian notebook.
+
 ## Current Hardware
 
 - ESP32-S3-N16R8
