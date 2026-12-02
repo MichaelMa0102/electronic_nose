@@ -3,7 +3,7 @@
 Recompute the 10-trial orange-peel summary from raw CSV files.
 
 Run from the repository root:
-    python ml/analyze_orange_trials.py
+    python electronic_nose_10_trials_github_update/ml/analyze_orange_trials.py --output-dir orange-analysis
 
 Outputs:
     data/processed/orange_trials_10_summary.csv
@@ -19,6 +19,7 @@ Important:
 - Do not split individual rows from one trial across train/test sets.
 """
 
+import argparse
 from pathlib import Path
 import numpy as np
 import pandas as pd
@@ -26,8 +27,7 @@ import matplotlib.pyplot as plt
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / "data" / "raw"
-PROCESSED = ROOT / "data" / "processed"
-FIGURES = ROOT / "figures"
+REPOSITORY_RAW = ROOT.parent / "data" / "raw"
 
 CONFIG = {
     "orange_001": dict(exposure=(70000, 140000), baseline=(30000, 65000),
@@ -116,11 +116,14 @@ def summarize(trial_id: str, df: pd.DataFrame, cfg: dict) -> dict:
         "recovery_fraction_pct": recovery_fraction,
         "timing_quality": cfg["timing"],
         "environment_note": cfg["note"],
+        "humidity_at_min_gas_pct": min_row["humidity_pct"],
+        "humidity_at_min_gas_increase_pp": min_row["humidity_pct"] - baseline_h,
+        "humidity_peak_delay_ms": int(peak_h_row["elapsed_ms"]) - int(min_row["elapsed_ms"]),
     }
 
 
-def save_figures(summary: pd.DataFrame) -> None:
-    FIGURES.mkdir(parents=True, exist_ok=True)
+def save_figures(summary: pd.DataFrame, figures_dir: Path) -> None:
+    figures_dir.mkdir(parents=True, exist_ok=True)
     labels = [x[-3:] for x in summary["trial_id"]]
 
     fig, ax = plt.subplots(figsize=(10, 5))
@@ -131,8 +134,8 @@ def save_figures(summary: pd.DataFrame) -> None:
     ax.set_ylim(0, 100)
     ax.grid(axis="y", alpha=0.25)
     fig.tight_layout()
-    fig.savefig(FIGURES / "orange_10_trials_gas_drop.svg")
-    fig.savefig(FIGURES / "orange_10_trials_gas_drop.png", dpi=180)
+    fig.savefig(figures_dir / "orange_10_trials_gas_drop.svg")
+    fig.savefig(figures_dir / "orange_10_trials_gas_drop.png", dpi=180)
     plt.close(fig)
 
     fig, ax = plt.subplots(figsize=(10, 5))
@@ -142,8 +145,8 @@ def save_figures(summary: pd.DataFrame) -> None:
     ax.set_ylabel("Humidity increase (percentage points)")
     ax.grid(axis="y", alpha=0.25)
     fig.tight_layout()
-    fig.savefig(FIGURES / "orange_10_trials_humidity_delta.svg")
-    fig.savefig(FIGURES / "orange_10_trials_humidity_delta.png", dpi=180)
+    fig.savefig(figures_dir / "orange_10_trials_humidity_delta.svg")
+    fig.savefig(figures_dir / "orange_10_trials_humidity_delta.png", dpi=180)
     plt.close(fig)
 
     x = np.arange(len(labels))
@@ -158,23 +161,31 @@ def save_figures(summary: pd.DataFrame) -> None:
     ax.legend()
     ax.grid(axis="y", alpha=0.25)
     fig.tight_layout()
-    fig.savefig(FIGURES / "orange_10_trials_baseline_vs_min.svg")
-    fig.savefig(FIGURES / "orange_10_trials_baseline_vs_min.png", dpi=180)
+    fig.savefig(figures_dir / "orange_10_trials_baseline_vs_min.svg")
+    fig.savefig(figures_dir / "orange_10_trials_baseline_vs_min.png", dpi=180)
     plt.close(fig)
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description="Recompute the ten orange-peel trial summaries.")
+    parser.add_argument("--output-dir", type=Path, default=ROOT,
+                        help="directory for data/processed and figures (default: original update directory)")
+    output_dir = parser.parse_args().output_dir
+
     rows = []
     for trial_id, cfg in CONFIG.items():
-        path = RAW / f"{trial_id}.csv"
-        if not path.exists():
-            raise FileNotFoundError(f"Missing {path}")
+        filename = f"{trial_id}.csv"
+        candidate_paths = (RAW / filename, REPOSITORY_RAW / filename)
+        path = next((candidate for candidate in candidate_paths if candidate.is_file()), None)
+        if path is None:
+            raise FileNotFoundError(f"Missing {trial_id}. Checked {candidate_paths[0]} and {candidate_paths[1]}")
         df = pd.read_csv(path)
         rows.append(summarize(trial_id, df, cfg))
 
     summary = pd.DataFrame(rows)
-    PROCESSED.mkdir(parents=True, exist_ok=True)
-    summary.to_csv(PROCESSED / "orange_trials_10_summary.csv", index=False)
+    processed_dir = output_dir / "data" / "processed"
+    processed_dir.mkdir(parents=True, exist_ok=True)
+    summary.to_csv(processed_dir / "orange_trials_10_summary.csv", index=False)
 
     comparison_cols = [
         "trial_id",
@@ -188,8 +199,8 @@ def main() -> None:
         "late_recovery_gas_ohm",
         "timing_quality",
     ]
-    summary[comparison_cols].to_csv(PROCESSED / "orange_trials_comparison.csv", index=False)
-    save_figures(summary)
+    summary[comparison_cols].to_csv(processed_dir / "orange_trials_comparison.csv", index=False)
+    save_figures(summary, output_dir / "figures")
 
     print(summary[[
         "trial_id", "baseline_gas_mean_ohm", "min_gas_ohm",

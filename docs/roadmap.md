@@ -1,5 +1,7 @@
 # Roadmap
 
+See the [current dated milestones and lab checklist](project_ddl.md) for the orange versus dry-sham prototype and its humidity challenge.
+
 ## Phase 0 — Bring-up
 - [x] Buy ESP32-S3
 - [x] Buy BME688

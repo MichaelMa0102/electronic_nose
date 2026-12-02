@@ -1,34 +1,63 @@
-# Machine Learning
+# 电子鼻建模
 
-Start with simple baseline models:
-- logistic regression
-- k-nearest neighbors
-- SVM
-- random forest
+当前有 10 次橙皮实测。已生成逐轮特征、历史参照参数与留一轮分数。监督分类等干空白和湿度对照采齐后运行。
 
-Recommended pipeline:
+## 重算历史实测
 
-```text
-raw time-series trials
-        ↓
-quality checks
-        ↓
-trial-level feature extraction
-        ↓
-grouped train/test split by trial
-        ↓
-baseline classifiers
-        ↓
-confusion matrix + accuracy
-        ↓
-test on completely unseen trials
+在 `research` 目录运行。
+
+```powershell
+python -m pip install -r ml/requirements.txt
+python ml/historical_baseline.py
 ```
 
-Possible features:
-- baseline gas resistance
-- minimum / maximum gas resistance
-- relative change from baseline
-- exposure slope
-- recovery slope
-- humidity change
-- temperature change
+查看 [中文实测报告](reports/orange_baseline.md)、[逐轮特征和留一分数](reports/orange_trial_features.csv)、[参照参数](reports/orange_reference.json)和[图表](reports/orange_consistency.png)。历史参照用于识别值得复查的橙皮响应，每轮都只用其余九轮拟合。全量拟合的 JSON 用于保存当前参照版本，决策阈值等待对照数据校准。
+
+## 采集真实对照并训练
+
+干空白沿用[对照实验协议](../experiments/013_orange_control_protocol.md)中的同一操作、距离和时序。单独采纯湿度对照，尽量覆盖橙皮试验中实际观测到的湿度变化范围。
+
+训练清单一行对应一轮完整实验。条件用 `orange_peel`、`dry_sham` 或 `humidity_only`，根据实际放入物判定。相同采集日的所有文件使用同一个 `day_id`，由日期区分不同采集日。每个对照块使用全局唯一 `block_id`，同一块的各条件保留相同的 `day_id` 和 `block_id`。
+
+| 清单字段 | 取值 |
+| --- | --- |
+| `trial_id,path,label,day_id,block_id` | 唯一轮次 ID、相对清单的观测 CSV 路径、实际条件、采集日、对照块 |
+| `exposure_start_ms,recovery_start_ms` | 实际摆放与移除动作使用的板端时间戳 |
+| `baseline_start_ms,baseline_end_ms,end_ms` | 可选。默认分别取摆放前 50 秒、摆放前 10 秒和最后一个观测时刻。按实验协议设为开始后 50 秒和 90 秒，并保留实际记录结束时间 |
+| `source,status` | 串口工具自动生成 `serial,complete`。手工导入使用真实实验数据与已核对的时间戳 |
+
+观测 CSV 包含 `elapsed_ms,temp_c,humidity_pct,pressure_hpa,gas_ohm`。程序检查时间单调递增、数据有效、观测覆盖和清单去重。特征窗口为选定的稳定基线、放入后前 60 秒、移除后前 60 秒。每个特征窗口内相邻读数及边界到最近读数的间隔最多 6 秒。
+
+```powershell
+# 干空白试验先完成时运行这条
+python ml/train_baseline.py data/processed/trial_manifest.csv --classes orange_peel dry_sham --output-dir ml/results_binary
+
+# 三类采齐后，使用一个预留日期做固定盲测。日期换成实际预留的采集日
+python ml/train_baseline.py data/processed/trial_manifest.csv --holdout-day 2026-12-28 --output-dir ml/results
+```
+
+每个条件至少有 3 个训练日，预留日另计。每轮输出一行特征。交叉验证每次留出整个采集日，缩放和逻辑回归在训练折内拟合。报告同时包含气阻、温湿度、气阻加温湿度、训练多数类的对比，以便识别环境混杂，最终保存的逻辑回归使用气阻特征。气阻随湿度变化的可能性仍需湿度对照评估。
+
+提前确定固定盲测日，开发阶段避免查看其标签和结果。汇总并解盲后用 `--holdout-day` 计分，程序仅从其余日期拟合，输出交叉验证和固定盲测两套结果。二分类可将纯湿度轮次放在固定预留日，单独报告被预测为橙皮的数量。
+
+默认按最高模型分数输出条件。如开发数据支持冻结拒识门槛，可在训练时指定 `--min-score`（0 至 1）。该门槛随气阻模型保存，分数低于门槛时预测为 `uncertain`。评估单列拒识并保留在真实类别的分母中。盲测前冻结门槛，解盲后重跑评估时复用同一值。
+
+## 结果与单次推断
+
+| 文件 | 内容 |
+| --- | --- |
+| `trial_features.csv` | 每轮特征和所属分组 |
+| `paired_orange_vs_dry.csv` | 每个一对一匹配区组的橙皮减干空白特征差值 |
+| `held_out_predictions.csv` | 每轮留出预测，含各对比方法和分割方式 |
+| `evaluation.json` | 配对差值摘要、平衡准确率、宏 F1、混淆矩阵、逐类指标与固定留出结果 |
+| `model.joblib` | 使用气阻特征的模型、特征版本与训练日期 |
+
+单轮输入使用标记对应的板端毫秒数，下方数值对应一轮按计划完成的示例。使用本工程生成的可信模型文件。
+
+```powershell
+python ml/predict_trial.py ml/results/model.joblib data/sessions/b01_orange_01/measurements.csv --baseline-start-ms 50000 --baseline-end-ms 90000 --exposure-start-ms 100000 --recovery-start-ms 200000 --end-ms 300000
+```
+
+输出条件预测、模型分数和该轮特征。分数未经概率校准，测试范围由实际采集条件决定。
+
+分组验证的实现参考 [scikit-learn LeaveOneGroupOut](https://scikit-learn.org/stable/modules/generated/sklearn.model_selection.LeaveOneGroupOut.html)，指标定义参考 [scikit-learn 指标说明](https://scikit-learn.org/stable/modules/model_evaluation.html)。

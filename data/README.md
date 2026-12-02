@@ -3,6 +3,7 @@
 - `raw/`: original captured measurements; never edit manually
 - `processed/`: cleaned or transformed data
 - `examples/`: small example files safe to commit
+- `sessions/`: regular experiment captures. The [serial prototype](../prototype/README.md) creates one folder per run and aggregates completed real sessions into `processed/trial_manifest.csv`. Store shakedown and blinded runs in separate session directories.
 
 Suggested columns:
 

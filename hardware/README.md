@@ -1,19 +1,7 @@
-# Hardware
+# 电子鼻硬件原型
 
-## Current Prototype
-- ESP32-S3-N16R8
-- BME688 breakout
-- Breadboard
-- Dupont jumper wires
-- USB data cable
+现有台架使用 ESP32-S3-N16R8、BME688 转接板、面包板、4 根杜邦线和 USB 数据线。 [现有物料表](bom/bom.csv)
 
-## Wiring
-
-| Signal | BME688 | ESP32-S3 |
-|---|---|---|
-| 3.3 V | VIN | 3V3 |
-| Ground | GND | GND |
-| I2C SDA | SDI | GPIO 8 |
-| I2C SCL | SCK | GPIO 9 |
-
-Do not add a custom PCB, battery, display, or enclosure until the sensing and classification pipeline is demonstrated reliably.
+1. 对照当前板卡丝印接好电源、地和 I²C。 [接线图](wiring/current_wiring.md)
+2. 先确认 I²C 地址 `0x77`，再运行 CSV 采样固件，留一段空载记录作为上板验收。 [固件操作与验收](../firmware/README.md)
+3. 固定传感器面包板、样品容器和线缆的相对位置，同一台架运行橙皮、干假样和湿度控制。可以先用直尺和定位标记做台架，再按实测尺寸打印。 [样品定位夹具](fixtures/README.md)

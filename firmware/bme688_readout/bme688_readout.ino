@@ -6,14 +6,14 @@
 #define SCL_PIN 9
 #define BME_ADDR 0x77
 
-Adafruit_BME680 bme;
+Adafruit_BME680 bme(&Wire);
 
 void setup() {
   Serial.begin(115200);
   delay(2000);
   Wire.begin(SDA_PIN, SCL_PIN);
 
-  if (!bme.begin(BME_ADDR, &Wire)) {
+  if (!bme.begin(BME_ADDR)) {
     Serial.println("Could not find BME688.");
     while (1) delay(1000);
   }

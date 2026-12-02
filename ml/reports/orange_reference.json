@@ -1,0 +1,30 @@
+{
+  "kind": "single-condition historical consistency reference",
+  "label": "orange_peel",
+  "trials": [
+    "orange_001",
+    "orange_002",
+    "orange_003",
+    "orange_004",
+    "orange_005",
+    "orange_006",
+    "orange_007",
+    "orange_008",
+    "orange_009",
+    "orange_010"
+  ],
+  "features": [
+    "gas_drop_pct",
+    "gas_mean_drop_first_45s_pct"
+  ],
+  "median": {
+    "gas_drop_pct": 65.62683168473205,
+    "gas_mean_drop_first_45s_pct": 33.7648584642869
+  },
+  "interquartile_range": {
+    "gas_drop_pct": 18.324733463457136,
+    "gas_mean_drop_first_45s_pct": 15.745224106158311
+  },
+  "score": "root-mean-square of feature distances from the median in IQR units",
+  "decision_threshold": null
+}

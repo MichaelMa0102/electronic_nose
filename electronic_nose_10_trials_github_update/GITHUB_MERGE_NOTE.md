@@ -37,10 +37,10 @@ Trials `orange_001` and `orange_002` are already present in the current GitHub r
 From the repository root:
 
 ```bash
-python ml/analyze_orange_trials.py
+python electronic_nose_10_trials_github_update/ml/analyze_orange_trials.py --output-dir ../orange-analysis
 ```
 
-The script expects all ten raw CSVs to be present, including existing `orange_001.csv` and `orange_002.csv`.
+The script reads trials `orange_001` and `orange_002` from the repository's `data/raw/` and trials `orange_003` through `orange_010` from this update's `data/raw/`.
 
 ## Suggested commit message
 

@@ -1,43 +1,74 @@
+#include <Adafruit_BME680.h>
 #include <Wire.h>
-#include <Adafruit_Sensor.h>
-#include "Adafruit_BME680.h"
+#include <math.h>
 
-#define SDA_PIN 8
-#define SCL_PIN 9
-#define BME_ADDR 0x77
+namespace {
+constexpr int kSdaPin = 8;
+constexpr int kSclPin = 9;
+constexpr uint8_t kBmeAddress = 0x77;
+constexpr uint16_t kHeaterCelsius = 320;
+constexpr uint16_t kHeaterMillis = 150;
+constexpr unsigned long kPauseAfterReadingMs = 1000;
 
-Adafruit_BME680 bme;
-
+Adafruit_BME680 bme(&Wire);
 unsigned long startMs = 0;
+bool sensorReady = false;
+
+bool initializeSensor() {
+  if (!Wire.begin(kSdaPin, kSclPin)) {
+    Serial.println("# ERROR: I2C bus initialization failed");
+    return false;
+  }
+
+  if (!bme.begin(kBmeAddress)) {
+    Serial.println("# ERROR: BME688 not found at 0x77");
+    return false;
+  }
+
+  if (!bme.setTemperatureOversampling(BME680_OS_8X) ||
+      !bme.setHumidityOversampling(BME680_OS_2X) ||
+      !bme.setPressureOversampling(BME680_OS_4X) ||
+      !bme.setIIRFilterSize(BME680_FILTER_SIZE_3) ||
+      !bme.setGasHeater(kHeaterCelsius, kHeaterMillis)) {
+    Serial.println("# ERROR: BME688 measurement configuration failed");
+    return false;
+  }
+
+  return true;
+}
+
+bool readSensor() {
+  // The Adafruit API can leave its previous fields intact when no new field arrives.
+  bme.gas_resistance = 0;
+  return bme.performReading() && bme.gas_resistance > 0 &&
+         isfinite(bme.temperature) && isfinite(bme.humidity) &&
+         bme.humidity >= 0 && bme.humidity <= 100 &&
+         isfinite(bme.pressure) && bme.pressure > 0;
+}
+}  // namespace
 
 void setup() {
   Serial.begin(115200);
   delay(2000);
-
-  Wire.begin(SDA_PIN, SCL_PIN);
-
-  if (!bme.begin(BME_ADDR, &Wire)) {
-    Serial.println("# ERROR: BME688 not found");
-    while (1) {
-      delay(1000);
-    }
-  }
-
-  bme.setTemperatureOversampling(BME680_OS_8X);
-  bme.setHumidityOversampling(BME680_OS_2X);
-  bme.setPressureOversampling(BME680_OS_4X);
-  bme.setIIRFilterSize(BME680_FILTER_SIZE_3);
-  bme.setGasHeater(320, 150);
-
-  startMs = millis();
-
-  Serial.println("elapsed_ms,temp_c,humidity_pct,pressure_hpa,gas_ohm");
+  Serial.println("# START bme688_logger_v1");
 }
 
 void loop() {
-  if (!bme.performReading()) {
-    Serial.println("# WARNING: reading failed");
-    delay(1000);
+  if (!sensorReady) {
+    sensorReady = initializeSensor();
+    if (!sensorReady) {
+      delay(kPauseAfterReadingMs);
+      return;
+    }
+
+    startMs = millis();
+    Serial.println("elapsed_ms,temp_c,humidity_pct,pressure_hpa,gas_ohm");
+  }
+
+  if (!readSensor()) {
+    Serial.print("# WARNING: invalid measurement at elapsed_ms=");
+    Serial.println(millis() - startMs);
+    delay(kPauseAfterReadingMs);
     return;
   }
 
@@ -53,5 +84,5 @@ void loop() {
   Serial.print(",");
   Serial.println(bme.gas_resistance);
 
-  delay(1000);
+  delay(kPauseAfterReadingMs);
 }
