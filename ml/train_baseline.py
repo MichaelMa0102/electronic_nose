@@ -3,6 +3,7 @@
 import argparse
 from datetime import date
 import hashlib
+from io import BytesIO
 import json
 from pathlib import Path
 
@@ -21,6 +22,8 @@ from trial_features import FEATURE_SETS, FEATURE_VERSION, GAS_FEATURES, TrialTim
 
 
 CLASSES = ["orange_peel", "dry_sham", "humidity_only"]
+FOUR_CLASSES = ["orange_peel", "dry_sham", "coffee", "peppermint"]
+VALID_LABELS = list(dict.fromkeys(CLASSES + FOUR_CLASSES))
 MINIMUM_TRAINING_DAYS = 3
 MANIFEST_COLUMNS = {"trial_id", "path", "label", "day_id", "block_id", "exposure_start_ms", "recovery_start_ms"}
 MODEL_NAME = "model.joblib"
@@ -30,6 +33,16 @@ UNCERTAIN = "uncertain"
 def optional_int(row: dict, name: str) -> int | None:
     value = row.get(name, "")
     return int(value) if value else None
+
+
+def trial_timing(row: dict) -> TrialTiming:
+    return TrialTiming(
+        exposure_start_ms=int(row["exposure_start_ms"]),
+        recovery_start_ms=int(row["recovery_start_ms"]),
+        baseline_start_ms=optional_int(row, "baseline_start_ms"),
+        baseline_end_ms=optional_int(row, "baseline_end_ms"),
+        end_ms=optional_int(row, "end_ms"),
+    )
 
 
 def validate_days(values: pd.Series) -> None:
@@ -53,8 +66,8 @@ def read_manifest(path: Path) -> pd.DataFrame:
     if manifest["trial_id"].duplicated().any():
         raise ValueError("manifest contains a duplicate trial_id")
     validate_days(manifest["day_id"])
-    if not manifest["label"].isin(CLASSES).all():
-        raise ValueError(f"invalid condition label, expected one of {', '.join(CLASSES)}")
+    if not manifest["label"].isin(VALID_LABELS).all():
+        raise ValueError(f"invalid condition label, expected one of {', '.join(VALID_LABELS)}")
     if "source" in manifest and not manifest["source"].eq("serial").all():
         raise ValueError("controlled training accepts only source=serial when the source column is present")
     if "status" in manifest and not manifest["status"].eq("complete").all():
@@ -70,22 +83,18 @@ def extract_manifest(manifest: pd.DataFrame, directory: Path) -> pd.DataFrame:
     for row in manifest.to_dict(orient="records"):
         path = directory / row["path"]
         try:
-            digest = hashlib.sha256(path.read_bytes()).hexdigest()
+            raw = path.read_bytes()
+            digest = hashlib.sha256(raw).hexdigest()
+            if row.get("measurement_sha256") and row["measurement_sha256"] != digest:
+                raise ValueError("measurement bytes changed after review")
             if digest in file_hashes:
                 raise ValueError("identical measurement data already appear elsewhere in the manifest")
             file_hashes.add(digest)
-            timing = TrialTiming(
-                exposure_start_ms=int(row["exposure_start_ms"]),
-                recovery_start_ms=int(row["recovery_start_ms"]),
-                baseline_start_ms=optional_int(row, "baseline_start_ms"),
-                baseline_end_ms=optional_int(row, "baseline_end_ms"),
-                end_ms=optional_int(row, "end_ms"),
-            )
-            features = extract_features(path, timing)
+            features = extract_features(BytesIO(raw), trial_timing(row))
         except (ValueError, OSError) as error:
             raise ValueError(f"{row['trial_id']} ({row['path']}): {error}") from error
         metadata = {key: row[key] for key in ("trial_id", "label", "day_id", "block_id", "path")}
-        rows.append({**metadata, **features})
+        rows.append({**metadata, "measurement_sha256": digest, **features})
     return pd.DataFrame.from_records(rows)
 
 
@@ -126,37 +135,39 @@ def fit_predict(train: pd.DataFrame, test: pd.DataFrame, min_score: float | None
     return predictions, estimators
 
 
-def evaluate(predictions: pd.DataFrame, classes: list[str], matrix_columns: list[str]) -> dict:
-    metrics = {}
+def evaluate_arm(predictions: pd.DataFrame, arm: str, classes: list[str], matrix_columns: list[str]) -> dict:
+    result = {}
     known = predictions[predictions["label"].isin(classes)]
-    for arm in feature_arms():
-        result = {}
-        if not known.empty:
-            true, predicted = known["label"], known[arm]
-            precision, recall, f1, support = precision_recall_fscore_support(
-                true, predicted, labels=classes, zero_division=0
-            )
-            complete = all(support > 0)
-            result = {
-                "confusion_matrix": confusion_matrix(true, predicted, labels=matrix_columns)[: len(classes)].tolist(),
-                "balanced_accuracy": float(recall.mean()) if complete else None,
-                "macro_f1": float(f1.mean()) if complete else None,
-                "rejected": int(predicted.eq(UNCERTAIN).sum()),
-                "class_metrics": {
-                    label: {"precision": float(precision[i]), "recall": float(recall[i]) if support[i] else None,
-                            "f1": float(f1[i]) if support[i] else None, "support": int(support[i])}
-                    for i, label in enumerate(classes)
-                },
-            }
-        humidity_challenge = predictions[predictions["label"].eq("humidity_only")]
-        if "humidity_only" not in classes and not humidity_challenge.empty:
-            result["unseen_humidity_challenge"] = {
-                "orange_predictions": int(humidity_challenge[arm].eq("orange_peel").sum()),
-                "rejected": int(humidity_challenge[arm].eq(UNCERTAIN).sum()),
-                "trials": len(humidity_challenge),
-            }
-        metrics[arm] = result
-    return metrics
+    if not known.empty:
+        true, predicted = known["label"], known[arm]
+        precision, recall, f1, support = precision_recall_fscore_support(
+            true, predicted, labels=classes, zero_division=0
+        )
+        complete = all(support > 0)
+        result = {
+            "confusion_matrix": confusion_matrix(true, predicted, labels=matrix_columns)[: len(classes)].tolist(),
+            "balanced_accuracy": float(recall.mean()) if complete else None,
+            "macro_f1": float(f1.mean()) if complete else None,
+            "rejected": int(predicted.eq(UNCERTAIN).sum()),
+            "class_metrics": {
+                label: {"precision": float(precision[i]), "recall": float(recall[i]) if support[i] else None,
+                        "f1": float(f1[i]) if support[i] else None, "support": int(support[i]),
+                        "correct": int((true.eq(label) & predicted.eq(label)).sum())}
+                for i, label in enumerate(classes)
+            },
+        }
+    humidity_challenge = predictions[predictions["label"].eq("humidity_only")]
+    if "humidity_only" not in classes and not humidity_challenge.empty:
+        result["unseen_humidity_challenge"] = {
+            "orange_predictions": int(humidity_challenge[arm].eq("orange_peel").sum()),
+            "rejected": int(humidity_challenge[arm].eq(UNCERTAIN).sum()),
+            "trials": len(humidity_challenge),
+        }
+    return result
+
+
+def evaluate(predictions: pd.DataFrame, classes: list[str], matrix_columns: list[str]) -> dict:
+    return {arm: evaluate_arm(predictions, arm, classes, matrix_columns) for arm in feature_arms()}
 
 
 def compare_paired(features: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
@@ -245,6 +256,8 @@ def train(
         "minimum_gas_score": min_score,
         "scikit_learn_version": sklearn.__version__,
         "training_days": evaluation["training_days"],
+        "development_days": sorted(manifest["day_id"].unique().tolist()),
+        "development_measurement_sha256": sorted(features["measurement_sha256"].tolist()),
     }, output_dir / MODEL_NAME)
     return evaluation
 
@@ -253,14 +266,14 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("manifest", type=Path, help="one row per independently collected run")
     parser.add_argument("--output-dir", type=Path, default=Path(__file__).parent / "results")
-    parser.add_argument("--classes", nargs="+", choices=CLASSES, default=CLASSES)
+    parser.add_argument("--classes", nargs="+", choices=VALID_LABELS, default=CLASSES)
     parser.add_argument("--holdout-day", action="append", default=[], help="reserve this entire day, repeat for multiple days")
     parser.add_argument("--min-score", type=float, help="optionally reject gas predictions below this uncalibrated score")
     args = parser.parse_args()
     requested = set(args.classes)
-    if len(args.classes) != len(requested) or requested not in (set(CLASSES), set(CLASSES[:2])):
-        parser.error("--classes must be orange_peel dry_sham, with optional humidity_only")
-    classes = [label for label in CLASSES if label in requested]
+    if len(args.classes) != len(requested) or requested not in (set(CLASSES), set(CLASSES[:2]), set(FOUR_CLASSES)):
+        parser.error("--classes must include orange_peel dry_sham, optionally with humidity_only or coffee peppermint")
+    classes = [label for label in VALID_LABELS if label in requested]
     try:
         evaluation = train(args.manifest.resolve(), args.output_dir, classes, args.holdout_day, args.min_score)
     except (ValueError, OSError) as error:

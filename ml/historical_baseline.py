@@ -1,6 +1,7 @@
 """Build the historical orange-peel reference or score one completed bench session."""
 
 import argparse
+from dataclasses import dataclass
 import hashlib
 import importlib.util
 import json
@@ -115,7 +116,17 @@ def observed_markers(metadata: dict, board_times: pd.Series) -> dict[str, int]:
     return values
 
 
-def score_session(session: Path, reference_path: Path) -> dict:
+@dataclass(frozen=True)
+class CompletedCapture:
+    metadata: dict
+    metadata_sha256: str
+    measurements_path: Path
+    data: pd.DataFrame
+    markers: dict[str, int]
+    baseline_limits: tuple[int, int]
+
+
+def load_completed_session(session: Path) -> CompletedCapture:
     metadata, metadata_hash = read_json_object(session / "trial.json")
     if metadata.get("source") != "serial" or metadata.get("status") != "complete":
         raise ValueError('trial.json must have source="serial" and status="complete"')
@@ -135,15 +146,24 @@ def score_session(session: Path, reference_path: Path) -> dict:
     baseline_start, baseline_end = map(board_ms, baseline_limits)
     if not start <= baseline_start < baseline_end <= placed < removed < end:
         raise ValueError("invalid baseline and event order")
+    return CompletedCapture(metadata, metadata_hash, measurements_path, data, markers, (baseline_start, baseline_end))
+
+
+def score_session(session: Path, reference_path: Path) -> dict:
+    capture = load_completed_session(session)
+    metadata = capture.metadata
+    placed, removed = (capture.markers[name] for name in ("placed", "removed"))
+    baseline_start, baseline_end = capture.baseline_limits
     early_end = placed + EARLY_MS
     if baseline_end - baseline_start < 20_000 or removed < early_end:
         raise ValueError("scoring requires at least 20 s of baseline and 45 s of exposure")
 
+    data = capture.data
     baseline = window(data, baseline_start, baseline_end, "baseline")
     window(data, placed, removed, "exposure")
     window(data, placed, early_end, "first 45 seconds of exposure")
     # The archive treats a sample exactly at removal as part of the exposure.
-    exposure = data.loc[elapsed.between(placed, removed)]
+    exposure = data.loc[data["elapsed_ms"].between(placed, removed)]
     features = response_features(baseline, exposure, placed)
     min_gas_index = exposure["gas_ohm"].idxmin()
     humidity_delta = exposure.loc[min_gas_index, "humidity_pct"] - baseline["humidity_pct"].mean()
@@ -172,13 +192,13 @@ def score_session(session: Path, reference_path: Path) -> dict:
         if not min_duration <= duration_ms <= max_duration:
             notes.append("Exposure duration is outside the recorded range used by this reference.")
     return {
-        "trial_id": trial_id,
+        "trial_id": metadata["trial_id"],
         "source": metadata["source"],
         "status": metadata["status"],
         "provenance": {key: metadata.get(key) for key in ("day_id", "sensor_id", "fixture_id", "firmware_id")},
         "input_sha256": {
-            "trial_json": metadata_hash,
-            "measurements_csv": hashlib.sha256(measurements_path.read_bytes()).hexdigest(),
+            "trial_json": capture.metadata_sha256,
+            "measurements_csv": hashlib.sha256(capture.measurements_path.read_bytes()).hexdigest(),
             "orange_reference_json": reference_hash,
         },
         "reference": {

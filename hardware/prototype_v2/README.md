@@ -16,7 +16,7 @@
 
 ## 打印件与装配
 
-[下载整套打印文件](print_files.zip)，包含 OpenSCAD 源文件和所有 STL。
+[下载整套打印文件](print_files.zip)，包含 OpenSCAD 源文件、实测尺寸导出工具和所有预设 STL。
 
 | 零件 | 打印数量 | 说明 |
 | --- | ---: | --- |
@@ -30,6 +30,32 @@
 3. 选择 **65、80、95 或 110 mm** 档位，将样品托居中摆放，用两枚销插进同档的一对孔。刻度表示传感器开孔到杯中心的水平距离。建议预跑从 80 mm 开始，确认实物距离和重复放样效果后固定档位。另记录开孔到样品的水平距离与高差。
 
 在 [OpenSCAD 源文件](bench_prototype.scad)里修改 `breadboard_x_mm`、`breadboard_y_mm`、`chip_x_mm`、`chip_y_mm`、`cup_diameter_mm`。小板默认占位为 X46/Y35，开孔从左前角算 X23/Y17.5。全尺寸示例为 X55/Y165，开孔 X27.5/Y20。半尺寸示例可从 X55/Y83 起步，开孔位置按实际插装测量。换面包板尺寸或档位时重新导出底座。换杯直径时重新导出底座和样品托。修改托盘长宽时重新导出底座及托盘。在 OpenSCAD 的 Customizer 选择 `part`，按 F6 后导出所选零件。[全尺寸版预览](assembly_large_breadboard.png) · [小板版俯视图](top_view.png)
+
+## 按实测尺寸检查和导出
+
+1. 按[俯视图](top_view.png)给面包板定向。X 指向样品杯，Y 指向台架后方。量面包板的 X/Y 外边尺寸，再在 BME688 插装就位后，从面包板左前角分别量到传感器金属盖的开孔中心。
+2. 在杯子落入定位圈的高度量外径。若把扎带也考虑进去，可分别测 ESP32-S3 板体的 X/Y，再确认 USB 插头插入后在托盘端部有转弯余量。
+3. 在切片软件核对有效打印长宽。如果需要裙边或避开床夹，把那部分空间从输入的有效面积扣除。程序允许零件在打印床内旋转 90°。
+4. 拿到打印件后，把面包板推到右限位并贴住前限位，试装托盘、杯子和两枚定位销。核对杯子可取放、两枚销自然落座、USB 可插拔，然后量一次实际中心距与高度差。
+
+项目根目录下用 Python 3.10 或以上版本运行[导出工具](export_measured_fit.py)。需要可执行的 OpenSCAD。若程序找不到它，用 `--openscad` 指定路径，Windows 使用 `openscad.com`。[OpenSCAD 命令行说明](https://files.openscad.org/documentation/manual/Using_OpenSCAD_in_a_command_line_environment.html)
+
+先以小板示例检查有效打印面积。也可用 `--preset half` 或 `--preset full` 查看另两种预设。
+
+```powershell
+python hardware/prototype_v2/export_measured_fit.py --preset small --printer-x-mm 180 --printer-y-mm 150 --check-only
+```
+
+拿到尺寸后，把下面五个测量值换成你手上的实物尺寸。`--output-dir` 指向一个新目录，成功后生成四种 STL 和 `measured_fit.json`。程序先检查近档位是否会碰到面包板、档位间距和托盘规格，再按传入的打印尺寸检查 STL 外形。自定义档位用 `--station-distances-mm` 传入按从近到远排列的整数毫米值。
+
+```powershell
+python hardware/prototype_v2/export_measured_fit.py `
+  --breadboard-x-mm 56.4 --breadboard-y-mm 86.2 `
+  --chip-x-mm 27.8 --chip-y-mm 21.4 --cup-diameter-mm 42.1 `
+  --printer-x-mm 200 --printer-y-mm 165 --output-dir ./measured-v2
+```
+
+如已量好 ESP32-S3 外形，可加 `--controller-x-mm` 和 `--controller-y-mm`，用 `--tray-x-mm` 和 `--tray-y-mm` 调整托盘净空。将生成的 `measured_fit.json` 和这批打印件放在一起，首次采集时记录装置版本与实测中心距。
 
 ## 接线与首次上电
 

@@ -41,18 +41,59 @@ python ml/historical_baseline.py score data/sessions/b01_orange_01
 观测 CSV 包含 `elapsed_ms,temp_c,humidity_pct,pressure_hpa,gas_ohm`。程序检查时间单调递增、数据有效、观测覆盖和清单去重。特征窗口为选定的稳定基线、放入后前 60 秒、移除后前 60 秒。每个特征窗口内相邻读数及边界到最近读数的间隔最多 6 秒。
 
 ```powershell
-# 干空白试验先完成时运行这条
-python ml/train_baseline.py data/processed/trial_manifest.csv --classes orange_peel dry_sham --output-dir ml/results_binary
+# 完成开发集质检后拟合橙皮与干空白
+python ml/train_baseline.py data/processed/approved_development/training_manifest.csv --classes orange_peel dry_sham --output-dir ml/results
 
-# 三类采齐后，使用一个预留日期做固定盲测。日期换成实际预留的采集日
-python ml/train_baseline.py data/processed/trial_manifest.csv --holdout-day 2026-12-28 --output-dir ml/results
+# 三类采齐后用固定日期做留出比较。日期换成实际使用的采集日
+python ml/train_baseline.py data/processed/trial_manifest.csv --holdout-day 2026-12-28 --output-dir ml/results_three
 ```
 
 每个条件至少有 3 个训练日，预留日另计。每轮输出一行特征。交叉验证每次留出整个采集日，缩放和逻辑回归在训练折内拟合。报告同时包含气阻、温湿度、气阻加温湿度、训练多数类的对比，以便识别环境混杂，最终保存的逻辑回归使用气阻特征。气阻随湿度变化的可能性仍需湿度对照评估。
 
-提前确定固定盲测日，开发阶段避免查看其标签和结果。汇总并解盲后用 `--holdout-day` 计分，程序仅从其余日期拟合，输出交叉验证和固定盲测两套结果。二分类可将纯湿度轮次放在固定预留日，单独报告被预测为橙皮的数量。
+已经具备真值的历史日期可用 `--holdout-day` 做探索性分组比较。正式现场验收使用下方冻结流程，在揭盲前保存预测并保留预测摘要。
 
 默认按最高模型分数输出条件。如开发数据支持冻结拒识门槛，可在训练时指定 `--min-score`（0 至 1）。该门槛随气阻模型保存，分数低于门槛时预测为 `uncertain`。评估单列拒识并保留在真实类别的分母中。盲测前冻结门槛，解盲后重跑评估时复用同一值。
+
+## 冻结模型、批量盲测和揭盲
+
+现场验收评估橙皮与干空白二分类。先只用开发清单训练 `--classes orange_peel dry_sham`，选定判定方式，准备两个角色。**验收采样者保管标签和原始会话，预测者只收到去标签数据包。** 两端使用同一版本的项目文件与 Python 数值依赖。
+
+**1. 冻结策略与发布指纹。** 在接收盲测真值前运行。目录需要是一个新路径。将输出的 `policy_sha256` 和 `model_sha256` 原样记录在验收单或发送给负责封存的人。
+
+```powershell
+python ml/blind_validation.py freeze ml/results/model.joblib ml/frozen
+```
+
+**2. 采样者导出去标签数据包。** 用现有采集工具把盲测保存在单独目录。确认本批完成实际质检，排除失败文件并保留失败原因。用不同于开发集的日期，默认至少 2 个日期、3 个匹配配对。
+
+```powershell
+python prototype/capture.py manifest --sessions data/blind_sessions --output data/processed/blind_operator_manifest.csv
+python ml/blind_validation.py prepare data/processed/blind_operator_manifest.csv ml/blind_packet data/processed/blind_truth.csv
+```
+
+交给预测者的只有 `ml/blind_packet`。工具替换可见的样次和区组编号，打乱清单顺序，移交五列测量 CSV、日期和事件时间。采样者单独保管 `blind_truth.csv` 的原始样次映射与真值。若已有经审核的盲测清单，可直接传给 `prepare`。有原始数据哈希的清单会检查文件内容与质检时相符。
+
+**3. 预测者批量运行冻结模型并交回指纹。** 复制预先记录的策略 SHA-256 到变量，再运行。输出的 `predictions_sha256` 在交付真值前单独记录。
+
+```powershell
+$PolicySha256 = '粘贴冻结时记录的 64 位 SHA-256'
+python ml/blind_validation.py predict ml/frozen ml/blind_packet/manifest.csv ml/blind_predictions.json --policy-sha256 $PolicySha256
+```
+
+**4. 揭盲者用已封存的预测直接计分。** 使用前一步记录的 SHA-256，命令核对摘要后才读取完整真值表。
+
+```powershell
+$PredictionSha256 = '粘贴揭盲前记录的 64 位 SHA-256'
+python ml/blind_validation.py reveal ml/frozen ml/blind_predictions.json data/processed/blind_truth.csv ml/blind_evaluation.json --predictions-sha256 $PredictionSha256
+```
+
+报告核对开发日期隔离、样次内容去重和真值一一匹配，按全盲测组计算已知两类的混淆矩阵、各类正确数与总数。默认在至少 3 个完整配对、至少 2 个新采集日且每个已知类区组匹配的前提下，平衡准确率达到 80% 为通过。恰好 3 对时至少需要 5/6 正确，已知类拒识算错误。湿度对照给出橙皮误判数、总数、拒识数及实测湿度升幅范围。采样者需通过实际记录保证类别、日期和原始数据归属。文件指纹用于核验封存文件；把记录留在结果文件之外，才能在揭盲后独立复核。
+
+四类扩展准备好实际标注数据后，可追加如下模型。默认三条件流程和正式二分类验收指令继续使用各自约定的条件。
+
+```powershell
+python ml/train_baseline.py data/processed/trial_manifest_four.csv --classes orange_peel dry_sham coffee peppermint --output-dir ml/results_four
+```
 
 ## 结果与单次推断
 

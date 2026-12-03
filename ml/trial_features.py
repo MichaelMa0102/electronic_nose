@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from pathlib import Path
+from typing import BinaryIO
 
 import numpy as np
 import pandas as pd
@@ -25,7 +26,7 @@ class TrialTiming:
     end_ms: int | None = None
 
 
-def load_measurements(path: Path) -> pd.DataFrame:
+def load_measurements(path: Path | BinaryIO) -> pd.DataFrame:
     data = pd.read_csv(path, encoding="utf-8-sig")
     missing = set(MEASUREMENT_COLUMNS) - set(data.columns)
     if missing:
@@ -51,7 +52,7 @@ def window(data: pd.DataFrame, start_ms: int, end_ms: int, name: str) -> pd.Data
     return segment
 
 
-def extract_features(path: Path, timing: TrialTiming) -> dict[str, float]:
+def extract_features(path: Path | BinaryIO, timing: TrialTiming) -> dict[str, float]:
     data = load_measurements(path)
     placement, removal = timing.exposure_start_ms, timing.recovery_start_ms
     begin = placement - 50_000 if timing.baseline_start_ms is None else timing.baseline_start_ms

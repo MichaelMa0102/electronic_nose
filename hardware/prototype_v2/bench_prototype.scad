@@ -259,6 +259,10 @@ module assembly() {
 }
 
 echo(str("Base footprint ", base_x, " x ", base_y, " mm"));
+echo("KIT_BOUNDS_MM", [base_x, base_y, base_thickness_mm + guide_height_mm],
+    [2 * cup_outer_radius, 2 * (pin_offset_y + pin_ear_radius), carrier_floor_mm + guide_height_mm],
+    [controller_tray_x_mm, controller_tray_y_mm, tray_floor + tray_standoff + tray_key_length],
+    [pin_head_diameter, pin_head_diameter, pin_head_height + pin_stem_height]);
 
 if (part == "assembly") assembly();
 else if (part == "base") base();

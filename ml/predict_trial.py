@@ -3,12 +3,35 @@
 import argparse
 import json
 from pathlib import Path
+from typing import BinaryIO
 
 import joblib
 import pandas as pd
 
 from train_baseline import decide
 from trial_features import FEATURE_VERSION, TrialTiming, extract_features
+
+
+def load_bundle(model: Path | BinaryIO) -> dict:
+    bundle = joblib.load(model)
+    if not isinstance(bundle, dict) or bundle.get("feature_version") != FEATURE_VERSION:
+        raise ValueError("incompatible feature version; retrain from the controlled trial manifest")
+    return bundle
+
+
+def predict_measurement(bundle: dict, measurements: Path | BinaryIO, timing: TrialTiming) -> dict:
+    features = extract_features(measurements, timing)
+    estimator = bundle["estimator"]
+    row = pd.DataFrame([features], columns=bundle["feature_names"])
+    scores = estimator.predict_proba(row)
+    min_score = bundle.get("minimum_gas_score")
+    prediction = decide(estimator.classes_, scores, min_score)[0]
+    return {
+        "predicted_condition": str(prediction),
+        "minimum_gas_score": min_score,
+        "class_scores": dict(zip(estimator.classes_, scores[0].tolist())),
+        "features": features,
+    }
 
 
 def main() -> None:
@@ -29,23 +52,10 @@ def main() -> None:
         end_ms=args.end_ms,
     )
     try:
-        features = extract_features(args.measurements, timing)
-        bundle = joblib.load(args.model)
-        if not isinstance(bundle, dict) or bundle.get("feature_version") != FEATURE_VERSION:
-            raise ValueError("incompatible feature version; retrain from the controlled trial manifest")
-        estimator = bundle["estimator"]
-        row = pd.DataFrame([features], columns=bundle["feature_names"])
-        scores = estimator.predict_proba(row)
-        min_score = bundle.get("minimum_gas_score")
-        prediction = decide(estimator.classes_, scores, min_score)[0]
+        result = predict_measurement(load_bundle(args.model), args.measurements, timing)
     except (ValueError, OSError, KeyError) as error:
         parser.error(str(error))
-    print(json.dumps({
-        "predicted_condition": str(prediction),
-        "minimum_gas_score": min_score,
-        "class_scores": dict(zip(estimator.classes_, scores[0].tolist())),
-        "features": features,
-    }, indent=2, allow_nan=False))
+    print(json.dumps(result, indent=2, allow_nan=False))
 
 
 if __name__ == "__main__":

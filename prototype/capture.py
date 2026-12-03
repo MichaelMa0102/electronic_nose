@@ -1,6 +1,7 @@
 """Record a BME688 experiment and turn its manual markers into a trial manifest."""
 
 import argparse
+from collections import deque
 import csv
 from datetime import date, datetime
 import json
@@ -9,7 +10,7 @@ import os
 from pathlib import Path
 from queue import Empty, Queue
 import re
-from statistics import median
+from statistics import mean, median, stdev
 import sys
 from threading import Thread
 import time
@@ -19,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SAMPLES = ("elapsed_ms", "temp_c", "humidity_pct", "pressure_hpa", "gas_ohm")
 HEADER = ",".join(SAMPLES)
 STARTUP_PREFIX = "# START bme688_logger"
-LABELS = ("orange_peel", "dry_sham", "humidity_only")
+LABELS = ("orange_peel", "dry_sham", "humidity_only", "coffee", "peppermint")
 EVENTS = ("start", "placed", "removed", "end")
 MANIFEST = (
     "trial_id", "path", "label", "day_id", "block_id", "baseline_start_ms",
@@ -29,6 +30,7 @@ BASELINE_START_MS = 50_000
 BASELINE_END_MS = 90_000
 EARLIEST_END_MS = 300_000
 GAP_TO_REVIEW_MS = 6_000
+BASELINE_PREVIEW_MS = 40_000
 
 
 def parse_sample(line):
@@ -47,7 +49,7 @@ def parse_sample(line):
 
 
 class TrialCapture:
-    def __init__(self, append_sample, announce=print):
+    def __init__(self, append_sample, announce=print, live=False):
         self.append_sample = append_sample
         self.announce = announce
         self.latest = None
@@ -61,6 +63,9 @@ class TrialCapture:
         self.sample_count = 0
         self.max_gap_ms = 0
         self.firmware_startup = ""
+        self.recent = deque()
+        self.live = live
+        self.last_live_ms = None
 
     def stop(self, status, reason):
         self.status = status
@@ -76,10 +81,12 @@ class TrialCapture:
             latest = self.latest[1] if self.latest else None
             age = time.monotonic() - self.latest[0] if self.latest else None
             self.announce(f"最近样本 {latest}，接收至今 {age:.1f} s" if latest else "等待串口读数")
+        elif action == "baseline":
+            self.show_baseline(requested_at)
         elif self.pending:
             self.announce(f"已发出 {self.pending[0]}，等待下一帧确认时间。")
         elif action != EVENTS[len(self.markers)]:
-            self.announce(f"下一命令为 {EVENTS[len(self.markers)]}。也可输入 note、status 或 abort。")
+            self.announce(f"下一命令为 {EVENTS[len(self.markers)]}。也可输入 note、status、baseline 或 abort。")
         elif not self.latest or requested_at - self.latest[0] > GAP_TO_REVIEW_MS / 1000:
             self.announce("最近没有有效串口样本。等恢复读数后再标记，必要时结束本轮。")
         else:
@@ -89,6 +96,29 @@ class TrialCapture:
         self.append_sample(sample)
         self.sample_count += 1
 
+    def show_baseline(self, requested_at):
+        if not self.latest or requested_at - self.latest[0] > GAP_TO_REVIEW_MS / 1000 or len(self.recent) < 2:
+            self.announce("暂无足够的近期有效样本，确认串口连续读数后再查看基线。")
+            return
+        times, temp, humidity, _, gas = zip(*self.recent)
+        mid = len(gas) // 2
+        gas_mean = mean(gas)
+        drift = 100 * (mean(gas[-mid:]) - mean(gas[:mid])) / gas_mean
+        gap = max(after - before for before, after in zip(times, times[1:]))
+        self.announce(
+            f"近 {(times[-1] - times[0]) / 1000:.1f} s 的 {len(times)} 条有效数据，最长间隔 {gap / 1000:.1f} s。"
+            f"气阻 CV {100 * stdev(gas) / gas_mean:.2f}%，前后半段气阻变化 {drift:+.2f}%，"
+            f"温度范围 {min(temp):.2f}–{max(temp):.2f} °C，湿度范围 {min(humidity):.2f}–{max(humidity):.2f}%RH。"
+        )
+
+    def display_live(self, sample):
+        clock, temp, humidity, _, gas = sample
+        if self.last_live_ms is None or clock - self.last_live_ms >= 5_000:
+            self.last_live_ms = clock
+            origin = self.markers.get("start", {}).get("estimate_ms")
+            timing = f"板上 {clock / 1000:.1f} s" if origin is None else f"本轮 {(clock - origin) / 1000:.1f} s"
+            self.announce(f"{timing} · {gas / 1000:.1f} kΩ · {temp:.2f} °C · {humidity:.2f}%RH")
+
     def accept(self, line, received_at):
         if line == HEADER or line.startswith(STARTUP_PREFIX):
             if line != HEADER:
@@ -96,6 +126,8 @@ class TrialCapture:
             if self.latest and (self.markers or self.pending):
                 self.stop("interrupted", "采集期间收到固件启动信息或重复表头")
             self.latest = None
+            self.recent.clear()
+            self.last_live_ms = None
             return
         if line.startswith("#"):
             self.diagnostics += 1
@@ -112,7 +144,12 @@ class TrialCapture:
                 self.stop("interrupted", "板上时间重复或回退")
                 return
             previous = None
+            self.recent.clear()
+            self.last_live_ms = None
         self.latest = (received_at, sample)
+        self.recent.append(sample)
+        while sample[0] - self.recent[0][0] > BASELINE_PREVIEW_MS:
+            self.recent.popleft()
         marking_now = self.pending and received_at >= self.pending[1]
         starting = marking_now and self.pending[0] == "start"
         if starting:
@@ -126,6 +163,8 @@ class TrialCapture:
             self.announce_targets(previous[1][0], sample[0])
         if previous is None:
             self.announce(f"已收到有效样本，板上时间 {sample[0] / 1000:.1f} s。")
+        if self.live:
+            self.display_live(sample)
 
     def announce_targets(self, before_ms, after_ms):
         start = self.markers["start"]["estimate_ms"]
@@ -374,7 +413,7 @@ def open_serial(args):
         directory.mkdir(parents=True, exist_ok=False)
         print(f"采集位置 {directory.resolve()}", flush=True)
         print("预热和清空气稳定后输入 start。放入后输入 placed，移除后输入 removed。满 300 s 后输入 end。", flush=True)
-        print("status 查看最近数据，note 内容 保存实验观察，abort 原因 结束并保留记录。", flush=True)
+        print("status 看最近数据，baseline 看近期基线，note 内容 保存观察，abort 原因 结束并保留记录。", flush=True)
         started = datetime.now().astimezone().isoformat(timespec="seconds")
         commands = Queue()
         with (directory / "serial.txt").open("wb") as raw, (directory / "measurements.csv").open(
@@ -382,7 +421,7 @@ def open_serial(args):
         ) as samples:
             writer = csv.writer(samples)
             writer.writerow(SAMPLES)
-            recorder = TrialCapture(writer.writerow, lambda message: print(message, flush=True))
+            recorder = TrialCapture(writer.writerow, lambda message: print(message, flush=True), live=args.live)
             Thread(target=queue_commands, args=(commands,), daemon=True).start()
             try:
                 read_serial(port, raw, recorder, commands)
@@ -442,6 +481,7 @@ def main():
     capture.add_argument("--fixture-id", default="")
     capture.add_argument("--firmware-id", default="")
     capture.add_argument("--sessions", type=Path, default=ROOT / "data" / "sessions")
+    capture.add_argument("--live", action="store_true", help="在终端每约 5 秒显示一次气阻、温度和湿度")
     merge = commands.add_parser("manifest", help="合并通过检查的真实串口试验索引")
     merge.add_argument("--sessions", type=Path, action="append")
     merge.add_argument("--output", type=Path, default=ROOT / "data" / "processed" / "trial_manifest.csv")

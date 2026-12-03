@@ -16,7 +16,7 @@
 python -m pip install -r prototype/requirements.txt
 python prototype/capture.py ports
 python prototype/capture.py probe --port COMx --seconds 15
-python prototype/capture.py capture --port COMx --trial-id pilot01 --label dry_sham --day-id 2026-12-04 --block-id pilot01 --sessions data/pilot_sessions
+python prototype/capture.py capture --port COMx --trial-id pilot01 --label dry_sham --day-id 2026-12-04 --block-id pilot01 --sessions data/pilot_sessions --live
 ```
 
 `probe` 在短时间内检查是否收到有效 CSV、板上时钟是否递增及是否有采集警告，并输出 JSON。它用于接线和烧录后的连通性检查，不会创建试验目录。[硬件原型 V2](../hardware/prototype_v2/README.md)
@@ -28,10 +28,13 @@ python prototype/capture.py capture --port COMx --trial-id pilot01 --label dry_s
 | 约第 200 秒，移除样品座并打点 | `removed` |
 | 到第 300 秒且取得足够的恢复数据 | `end` |
 | 查看最新读数、记下房间／通风／样品距离等，或中止本轮 | `status`、`note 观察`、`abort 原因` |
+| 查看最近约 40 秒基线的气阻 CV、前后变化及温湿度范围 | `baseline` |
 
 动作时刻是键盘确认附近的板上时间估计。`trial.json` 保留估计值及其前后两条读数的板上时间，另外还需考虑操作和按键之间的延迟。`serial.txt` 保留从打开串口开始接收到的原始字节与诊断。`measurements.csv` 保留开始动作前一帧到结束动作后一帧的有效读数。每轮使用唯一编号，出现复位或断开时保留中断记录并换编号补采。
 
 正式配对改用默认的 `data/sessions` 目录。两轮使用同一 `day_id` 和 `block_id`，各自有唯一 `trial_id`。样品量、切好到放入的时间、传感器与样品座的距离、实际预热和恢复时间可写入 `note` 或实验表。串口工具完成的是时间顺序与数据连续性的基本检查，进训练前还要审核基线、异常操作与实验条件。[实验记录模板](../experiments/TEMPLATE.md) · [配对与湿度对照规程](../experiments/013_orange_control_protocol.md)
+
+加上 `--live` 后，终端约每 5 秒刷新一次气阻、温度和相对湿度。`baseline` 可以在预热或洁净空气置换时使用，显示实际覆盖时长和最长采样间隔。稳定性的判断根据预跑与现场记录确定。完整操作见 [台架采样手册](../docs/bench_runbook.md)。
 
 ## 汇总供建模使用
 

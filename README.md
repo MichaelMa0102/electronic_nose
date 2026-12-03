@@ -9,6 +9,8 @@ A beginner-friendly experimental electronic nose based on an ESP32-S3 and Bosch 
 - [硬件原型 V2](hardware/prototype_v2/README.md)提供可调样品距离的台架、三种面包板底座、CAD 打印件和串口预检。
 - [10 轮实测建模报告](ml/reports/orange_baseline.md)给出历史响应分布和留一轮一致性评分。[对照试验分组训练与预测说明](ml/README.md)
 - [阶段 DDL](docs/project_ddl.md)列出 2026 年 12 月 23 日前的工作与验收条件。[可编辑 Excel 跟踪表](docs/electronic_nose_ddl.xlsx)
+- [现场待办和证据清单](docs/physical_blockers.md)按依赖给出实际开工步骤。[台架采样手册](docs/bench_runbook.md)
+- [采集质检](ml/review_sessions.py)整理有效样次及湿度覆盖。[冻结、批量盲测和揭盲](ml/README.md#冻结模型批量盲测和揭盲)
 - [橙皮分析快照](archive/orange-analysis/README.md)和[早期 Arduino 草图](firmware/legacy/README.md)保留了工作区中的历史导出与原始草图。
 
 第一轮现场工作是确认 USB 串口、固定装置并预跑，然后采橙皮与干空白配对数据。历史资料目前只有橙皮实测，已可验证响应重复性，分类性能仍需真实对照及未见日期验证。

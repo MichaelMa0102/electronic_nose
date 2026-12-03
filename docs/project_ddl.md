@@ -4,6 +4,8 @@
 
 你负责台架、采样、真值记录和现场验收。Codex 负责采集与演示工具、数据质检、建模和评估。以下是建议 DDL，日期可按实验进度在 [Excel 跟踪表](electronic_nose_ddl.xlsx)中调整。
 
+现场操作以 [台架采样手册](bench_runbook.md)为入口，按 [现场交接与待解决问题](physical_blockers.md)收集检查证据。
+
 ## 阶段、日期与验收
 
 | 阶段 | 开始 | DDL | 依赖 | 负责人 | 要做什么 | 验收时交付 |
@@ -29,13 +31,15 @@
 
 ## 阶段命令
 
-在 `research/` 目录运行。阶段 01 找到串口。阶段 02–03 每批采完可更新样次清单。阶段 04 用通过质检的开发记录训练橙皮／干空白基线，并将模型和报告留档。
+在 `research/` 目录运行。阶段 01 找到串口。阶段 02–03 每批采完可用质检工具更新样次表。阶段 04 把人工审查通过的样次导出后训练橙皮／干空白基线。决策 CSV 的填写见 [采样手册](bench_runbook.md#4-正式采集及湿度对照)。
 
 ```powershell
 python -m pip install -r prototype/requirements.txt
+python -m pip install -r ml/requirements.txt
 python prototype/capture.py ports
-python prototype/capture.py manifest --sessions data/sessions --output data/processed/trial_manifest.csv
-python ml/train_baseline.py data/processed/trial_manifest.csv --output-dir ml/results --classes orange_peel dry_sham
+python ml/review_sessions.py --sessions data/sessions --output-dir data/processed/development_review
+python ml/review_sessions.py --sessions data/sessions --output-dir data/processed/approved_development --decisions data/processed/development_decisions.csv
+python ml/train_baseline.py data/processed/approved_development/training_manifest.csv --output-dir ml/results --classes orange_peel dry_sham
 ```
 
 正式开发采集使用 `data/sessions`。预跑使用 `--sessions data/pilot_sessions`，盲测使用 `--sessions data/blind_sessions`。开始训练前核对开发清单只包含按固定规程采集且通过质检的试验。

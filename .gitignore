@@ -1,2 +1,6 @@
 __pycache__/
 ~$*.xlsx
+/data/bench_notes/
+/data/blind_sessions/
+/data/processed/blind_operator_manifest.csv
+/data/processed/blind_truth.csv

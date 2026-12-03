@@ -139,6 +139,20 @@ class CaptureTest(unittest.TestCase):
         self.assertEqual(result["status"], "review")
         self.assertEqual(result["silence_at_end_s"], 8)
 
+    def test_live_baseline_window_is_recent_and_does_not_cross_reset(self):
+        messages = []
+        rec = TrialCapture(self.samples.append, messages.append, live=True)
+        for second in range(65):
+            rec.accept(measurement(second * 1000), second)
+        rec.request("baseline", 64.25)
+        self.assertIn("近 40.0 s 的 41 条", messages[-1])
+        self.assertIn("气阻 CV 0.00%", messages[-1])
+        self.assertTrue(any("板上 60.0 s · 300.0 kΩ" in line for line in messages))
+        rec.accept("# START bme688_logger_v1", 65)
+        rec.accept(measurement(1000), 66)
+        rec.request("baseline", 66.1)
+        self.assertIn("暂无足够", messages[-1])
+
 
 if __name__ == "__main__":
     unittest.main()
