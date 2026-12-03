@@ -15,8 +15,11 @@
 ```powershell
 python -m pip install -r prototype/requirements.txt
 python prototype/capture.py ports
+python prototype/capture.py probe --port COMx --seconds 15
 python prototype/capture.py capture --port COMx --trial-id pilot01 --label dry_sham --day-id 2026-12-04 --block-id pilot01 --sessions data/pilot_sessions
 ```
+
+`probe` 在短时间内检查是否收到有效 CSV、板上时钟是否递增及是否有采集警告，并输出 JSON。它用于接线和烧录后的连通性检查，不会创建试验目录。[硬件原型 V2](../hardware/prototype_v2/README.md)
 
 | 动作 | 在正在运行的终端输入 |
 | --- | --- |

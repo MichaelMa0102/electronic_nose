@@ -13,6 +13,18 @@ python ml/historical_baseline.py
 
 查看 [中文实测报告](reports/orange_baseline.md)、[逐轮特征和留一分数](reports/orange_trial_features.csv)、[参照参数](reports/orange_reference.json)和[图表](reports/orange_consistency.png)。历史参照用于识别值得复查的橙皮响应，每轮都只用其余九轮拟合。全量拟合的 JSON 用于保存当前参照版本，决策阈值等待对照数据校准。
 
+## 比较台架新试验与历史橙皮响应
+
+用[串口采集工具](../prototype/README.md)完整记录一轮后，在 `research` 下传入包含 `measurements.csv` 和 `trial.json` 的会话目录。
+
+```powershell
+python ml/historical_baseline.py score data/sessions/b01_orange_01
+```
+
+程序用动作标记定位稳定基线、完整暴露和放样后最初 45 秒，并检查原始板端时间、标记夹点、样本数和窗口覆盖。计算全暴露的最大气阻降幅及放样后最初 45 秒的平均降幅，以两项特征距历史中位数的均方根给出四分位距单位的 `distance_iqr_units`。分数越大，响应幅度越偏离这 10 轮实测参照。输出同时保留气阻最低点的同步湿度变化、窗口和输入文件指纹，便于复查。
+
+新试验使用全 10 轮拟合的参照。历史报告中的留一分数每次以其余 9 轮拟合，适合看量级和复查顺序。台架几何、传感器个体、暴露时长及湿度均可能改变分数。输出限于响应距离与测量诊断，分类和阈值需另行用对照数据验证。复算采用指定版本时，传入 `--reference 路径` 并保留原 JSON。
+
 ## 采集真实对照并训练
 
 干空白沿用[对照实验协议](../experiments/013_orange_control_protocol.md)中的同一操作、距离和时序。单独采纯湿度对照，尽量覆盖橙皮试验中实际观测到的湿度变化范围。

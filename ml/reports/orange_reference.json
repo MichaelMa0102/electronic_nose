@@ -1,5 +1,6 @@
 {
   "kind": "single-condition historical consistency reference",
+  "feature_version": 1,
   "label": "orange_peel",
   "trials": [
     "orange_001",
@@ -12,6 +13,10 @@
     "orange_008",
     "orange_009",
     "orange_010"
+  ],
+  "recorded_exposure_duration_ms": [
+    70000,
+    110000
   ],
   "features": [
     "gas_drop_pct",

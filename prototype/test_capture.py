@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from capture import HEADER, TrialCapture, merge_manifests, read_serial, write_manifest
+from capture import HEADER, TrialCapture, merge_manifests, probe_serial, read_serial, write_manifest
 
 
 def measurement(clock):
@@ -95,6 +95,49 @@ class CaptureTest(unittest.TestCase):
                 rows = list(csv.DictReader(file))
             self.assertEqual({row["trial_id"] for row in rows}, {"one", "four"})
             self.assertTrue(all((output.parent / row["path"]).is_file() for row in rows))
+
+    def check_probe(self, fragments, duration=None):
+        stream = iter(fragments)
+        elapsed = 0
+
+        def read_until(size):
+            nonlocal elapsed
+            elapsed += 1
+            return next(stream, b"")
+
+        port = SimpleNamespace(port="test", baudrate=115200, read_until=read_until)
+        with patch("capture.time.monotonic", side_effect=lambda: elapsed):
+            return probe_serial(port, duration or len(fragments) + 1)
+
+    def test_probe_checks_fragmented_reads_and_nominal_cadence(self):
+        result = self.check_probe([
+            b"88,23.0,45.0,1020.0,300000\n", b"# START bme688_logger_v1\r\n", (HEADER + "\r\n").encode(),
+            b"369,23.0,45.", b"0,1020.0,300000\r\n", (measurement(1738) + "\n").encode(),
+            (measurement(3107) + "\n").encode(),
+        ])
+        self.assertEqual(result["status"], "ok")
+        self.assertEqual(result["samples"], 3)
+        self.assertEqual(result["firmware"], "bme688_logger_v1")
+        self.assertEqual(result["median_gap_ms"], 1369)
+
+    def test_probe_requests_review_after_reset_or_sensor_warning(self):
+        result = self.check_probe([
+            (HEADER + "\n").encode(), (measurement(1000) + "\n").encode(),
+            b"# WARNING: invalid measurement\n", b"# START bme688_logger_v1\n", (HEADER + "\n").encode(),
+            (measurement(1) + "\n").encode(), (measurement(1300) + "\n").encode(),
+        ])
+        self.assertEqual(result["samples"], 3)
+        self.assertEqual(result["status"], "review")
+        self.assertEqual(result["resets"], 1)
+        self.assertEqual(result["board_messages"], ["# WARNING: invalid measurement"])
+
+    def test_probe_detects_stream_stopping_before_the_check_ends(self):
+        result = self.check_probe([
+            (HEADER + "\n").encode(), *((measurement(clock) + "\n").encode() for clock in (500, 1500, 2500)),
+        ], duration=12)
+        self.assertEqual(result["samples"], 3)
+        self.assertEqual(result["status"], "review")
+        self.assertEqual(result["silence_at_end_s"], 8)
 
 
 if __name__ == "__main__":

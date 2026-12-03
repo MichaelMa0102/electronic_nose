@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 from queue import Empty, Queue
 import re
+from statistics import median
 import sys
 from threading import Thread
 import time
@@ -232,10 +233,37 @@ def consume_commands(commands, recorder):
             recorder.request(command, requested_at)
 
 
+class SerialLineBuffer:
+    def __init__(self):
+        self.partial = b""
+        self.initial = True
+        self.discarding = False
+        self.overlong_lines = 0
+
+    def feed(self, chunk):
+        if not chunk:
+            return None
+        if self.discarding:
+            self.discarding = not chunk.endswith(b"\n")
+            return None
+        self.partial += chunk
+        if len(self.partial) >= 8192 and not self.partial.endswith(b"\n"):
+            self.partial = b""
+            self.discarding = True
+            self.overlong_lines += 1
+            return None
+        if not self.partial.endswith(b"\n"):
+            return None
+        line = self.partial.decode("ascii", errors="replace").strip()
+        self.partial = b""
+        initial = self.initial
+        self.initial = False
+        # Connecting mid-stream can leave a numerically plausible first fragment.
+        return line if not initial or line == HEADER or line.startswith("#") else None
+
+
 def read_serial(serial_port, raw, recorder, commands):
-    partial = b""
-    initial = True
-    discarding = False
+    buffer = SerialLineBuffer()
     while recorder.status == "recording":
         consume_commands(commands, recorder)
         if recorder.status != "recording":
@@ -246,27 +274,79 @@ def read_serial(serial_port, raw, recorder, commands):
             continue
         raw.write(chunk)
         raw.flush()
-        if discarding:
-            discarding = not chunk.endswith(b"\n")
+        before = buffer.overlong_lines
+        line = buffer.feed(chunk)
+        recorder.malformed_lines += buffer.overlong_lines - before
+        if line is None:
             continue
-        partial += chunk
-        if len(partial) >= 8192 and not partial.endswith(b"\n"):
-            partial = b""
-            discarding = True
-            recorder.malformed_lines += 1
-            continue
-        if not partial.endswith(b"\n"):
-            continue
-        line = partial.decode("ascii", errors="replace").strip()
-        partial = b""
         # An operator may have pressed Enter while the serial read was blocking.
         consume_commands(commands, recorder)
         if recorder.status != "recording":
             return
-        # Connecting mid-stream can leave a numerically plausible first fragment.
-        if not initial or line == HEADER or line.startswith("#"):
-            recorder.accept(line, received_at)
-        initial = False
+        recorder.accept(line, received_at)
+
+
+def probe_serial(serial_port, duration):
+    """Observe logger continuity without opening an experimental session."""
+    buffer = SerialLineBuffer()
+    end = time.monotonic() + duration
+    last = None
+    latest_received_at = None
+    gaps = []
+    problems = []
+    counts = dict(samples=0, resets=0, invalid_clocks=0, diagnostics=0, non_csv_lines=0)
+    firmware = None
+    while time.monotonic() < end:
+        line = buffer.feed(serial_port.read_until(size=4096))
+        if not line:
+            continue
+        if line == HEADER or line.startswith(STARTUP_PREFIX):
+            counts["resets"] += last is not None
+            last = None
+            if line != HEADER:
+                firmware = line.removeprefix("# START ")
+            continue
+        if line.startswith("#"):
+            counts["diagnostics"] += 1
+            if len(problems) < 5 and line.startswith(("# ERROR", "# WARNING")) and line not in problems:
+                problems.append(line)
+            continue
+        sample = parse_sample(line)
+        if sample is None:
+            counts["non_csv_lines"] += 1
+            continue
+        counts["samples"] += 1
+        if last is not None:
+            elapsed = sample[0] - last[0]
+            if elapsed > 0:
+                gaps.append(elapsed)
+            else:
+                counts["invalid_clocks"] += 1
+        last = sample
+        latest_received_at = time.monotonic()
+
+    max_gap = max(gaps, default=None)
+    silence = round(max(0, end - latest_received_at), 3) if latest_received_at is not None else None
+    issues = []
+    if counts["samples"] < 3:
+        issues.append("连续读数不足三条。可确认 logger 是否烧录、串口是否选对及波特率是否为 115200。")
+    if counts["resets"] or counts["invalid_clocks"]:
+        issues.append("收到新的启动信息或板上时间重复、回退。")
+    if max_gap is not None and max_gap > GAP_TO_REVIEW_MS:
+        issues.append("最长板上读数间隔超过 6 秒。")
+    if silence is not None and silence > GAP_TO_REVIEW_MS / 1000:
+        issues.append("检查结束前已超过 6 秒没有收到有效读数。")
+    if problems:
+        issues.append("板上报告了传感器或采集警告。")
+    counts["non_csv_lines"] += buffer.overlong_lines
+    return {
+        "port": serial_port.port, "baud": serial_port.baudrate, "duration_s": duration,
+        "status": "review" if issues else "ok", **counts, "firmware": firmware,
+        "median_gap_ms": median(gaps) if gaps else None, "max_gap_ms": max_gap,
+        "silence_at_end_s": silence,
+        "latest": dict(zip(SAMPLES, last)) if last is not None else None,
+        "issues": issues, "board_messages": problems,
+    }
 
 
 def open_serial(args):
@@ -286,6 +366,10 @@ def open_serial(args):
         return 0
 
     with serial.Serial(args.port, 115200, timeout=0.25) as port:
+        if args.command == "probe":
+            report = probe_serial(port, args.seconds)
+            print(json.dumps(report, ensure_ascii=False, indent=2))
+            return 0 if report["status"] == "ok" else 1
         directory = args.sessions / args.trial_id
         directory.mkdir(parents=True, exist_ok=False)
         print(f"采集位置 {directory.resolve()}", flush=True)
@@ -345,6 +429,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("ports", help="列出可用串口")
+    probe = commands.add_parser("probe", help="短时读取串口并检查 logger 读数连续性")
+    probe.add_argument("--port", required=True)
+    probe.add_argument("--seconds", type=int, default=15)
     capture = commands.add_parser("capture", help="记录一轮串口实验")
     capture.add_argument("--port", required=True)
     capture.add_argument("--trial-id", type=identifier, required=True)
@@ -360,6 +447,8 @@ def main():
     merge.add_argument("--output", type=Path, default=ROOT / "data" / "processed" / "trial_manifest.csv")
     args = parser.parse_args()
     try:
+        if args.command == "probe" and args.seconds < 1:
+            raise ValueError("检查时长至少为 1 秒")
         if args.command == "manifest":
             merge_manifests(args.sessions or [ROOT / "data" / "sessions"], args.output)
             return 0
