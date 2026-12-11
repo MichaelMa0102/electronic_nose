@@ -255,7 +255,11 @@ def main():
         summary = review(args.sessions or [ROOT / "data" / "sessions"], args.output_dir, args.decisions)
     except (OSError, ValueError) as error:
         parser.error(str(error))
-    print(f"审查 {summary['session_dirs']} 个会话，已通过人工审查 {summary['included']} 轮。报告 {args.output_dir.resolve()}")
+    print(
+        f"Reviewed {summary['session_dirs']} sessions. "
+        f"{summary['included']} trials passed manual review. "
+        f"Report: {args.output_dir.resolve()}"
+    )
 
 
 if __name__ == "__main__":

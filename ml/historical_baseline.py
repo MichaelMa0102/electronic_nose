@@ -260,26 +260,35 @@ def write_report(trials: pd.DataFrame, output: Path) -> None:
     maximum = trials["leave_one_trial_out_score"].max()
     largest = trials.loc[trials["leave_one_trial_out_score"].idxmax(), "trial_id"]
     lines = [
-        "# 10 次橙皮实测 · 响应与参照模型",
+        "# Ten recorded orange-peel trials: response and reference model",
         "",
-        f"已从 {len(trials)} 个原始 CSV 重新计算。{int(gas.gt(0).sum())}/{len(trials)} 次暴露期间气体电阻下降"
-        f" {gas.min():.1f}%–{gas.max():.1f}%，中位数 {gas.median():.1f}%，均值 {gas.mean():.1f}%。"
-        f"历史基线窗口内变异系数最大为 {trials['baseline_gas_cv_pct'].max():.3f}%。",
+        f"Results were recalculated from {len(trials)} original CSV files. "
+        f"Gas resistance fell in {int(gas.gt(0).sum())} of {len(trials)} trials during exposure. "
+        f"Drops ranged from {gas.min():.1f}% to {gas.max():.1f}%, with a median of {gas.median():.1f}% "
+        f"and a mean of {gas.mean():.1f}%. "
+        f"The largest coefficient of variation in a historical baseline window was "
+        f"{trials['baseline_gas_cv_pct'].max():.3f}%.",
         "",
-        f"暴露窗口峰值相对湿度上升 {humidity.min():.1f}–{humidity.max():.1f} 个百分点。"
-        f"在气体电阻最低的同一采样点，相对湿度变化为 {synchronous.min():.1f}–{synchronous.max():.1f} 个百分点。",
+        f"Peak relative humidity during exposure rose by {humidity.min():.1f} to {humidity.max():.1f} "
+        f"percentage points. Relative humidity at the sample with minimum gas resistance changed by "
+        f"{synchronous.min():.1f} to {synchronous.max():.1f} percentage points.",
         "",
-        "## 留一轮历史参照",
+        "## Leave-one-trial-out historical reference",
         "",
-        "每一轮取全暴露窗口的最大气体电阻降幅，以及暴露开始后 45 秒内的平均降幅。"
-        "其余九轮各自计算这两项特征的中位数与四分位距。"
-        "待评轮次在两项特征上的离中位数距离各除以四分位距，再取均方根。分数越高，气阻响应幅度与参照差别越大。",
+        "Two features describe each trial: the largest gas-resistance drop across the full exposure window "
+        "and the mean drop in the first 45 seconds after exposure begins. "
+        "For each feature, the other nine trials provide a median and interquartile range. "
+        "The score is the root-mean-square distance of the held-out trial's two features from those medians, "
+        "after scaling each distance by its interquartile range. A higher score indicates that the "
+        "gas-resistance response differs more from the historical reference.",
         "",
-        f"留一分数范围为 {minimum:.2f}–{maximum:.2f}，{largest} 得分最高。"
-        "该分数用于复查历史波形，当前样本只覆盖橙皮，分类、未知气味误报率和决策阈值仍需对照实验。"
-        "正式评估需使用实际摆放与移除标记，以及跨日的干空白和湿度对照。",
+        f"Leave-one-trial-out scores ranged from {minimum:.2f} to {maximum:.2f}. "
+        f"{largest} had the highest score. The score helps prioritize historical waveforms for review. "
+        "The current sample covers orange peel only. Classification, false-positive rates for unknown odors, "
+        "and decision thresholds require control experiments. Formal evaluation needs actual sample-placement "
+        "and removal markers and dry-sham and humidity controls collected across multiple days.",
         "",
-        "| 轮次 | 气阻最大降幅 | 气阻最低点的湿度变化 | 留一分数 |",
+        "| Trial | Largest gas-resistance drop | Humidity change at minimum gas resistance | Held-out score |",
         "| --- | ---: | ---: | ---: |",
     ]
     for _, row in trials.iterrows():
@@ -289,11 +298,12 @@ def write_report(trials: pd.DataFrame, output: Path) -> None:
         )
     lines.extend([
         "",
-        "orange_002 的摆放时间有约 9 秒不确定性，orange_003 的历史基线只有约 23 秒。"
-        "orange_006 在开始时关闭空调，orange_008 湿度变化较大。"
-        "详见逐轮 CSV 中的时间窗、湿度时差和实验备注。",
+        "Sample placement in orange_002 is uncertain by about 9 seconds, and the historical baseline in "
+        "orange_003 spans just 23 seconds. The air conditioner was turned off at the start of orange_006, "
+        "and humidity changed substantially during orange_008. The per-trial CSV lists time windows, "
+        "humidity timing differences, and experiment notes.",
         "",
-        "![实测轮次响应与留一分数](orange_consistency.png)",
+        "![Recorded trial responses and held-out reference scores](orange_consistency.png)",
         "",
     ])
     output.write_text("\n".join(lines), encoding="utf-8")

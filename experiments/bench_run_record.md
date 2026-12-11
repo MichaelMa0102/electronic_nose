@@ -1,42 +1,42 @@
-# 台架现场记录模板
+# Bench Record Template
 
-每天复制一份，记录实测值和观察。`trial.json` 自动保存动作板端时间、上下夹帧和窗口，现场表记录物理动作与环境。
+Copy this template for each collection day. Record measured values and observations. The capture tool stores board timestamps, readings bracketing each event, and phase windows in `trial.json`. This sheet records physical actions and conditions.
 
-## 当日设置
+## Daily setup
 
-| 项目 | 实测或说明 |
+| Item | Measurement or notes |
 | --- | --- |
-| 日期 `YYYY-MM-DD`、操作者 |  |
-| 房间、台面、门窗、风扇／空调、可能的背景气味 |  |
-| 台架 `fixture_id`、传感器 `sensor_id`、烧录的固件版本 `firmware_id` |  |
-| 电脑串口、USB 插拔变化、预检 JSON 路径 |  |
-| 开孔到杯中心水平距离（mm）、开孔到样品表面高差（mm） |  |
-| 开孔朝向、样品朝向、杯子尺寸和材质 |  |
-| 台架顶视／侧视照片路径或附尺寸的草图 |  |
-| 启动或复位的时刻、预热时长和观察到的稳定性 |  |
-| 当天设定的起测与恢复判断，是否沿用上一次设置 |  |
+| Date (`YYYY-MM-DD`) and operator |  |
+| Room, bench, doors and windows, fan or air conditioning, and possible background odors |  |
+| Fixture ID (`fixture_id`), sensor ID (`sensor_id`), and uploaded firmware version (`firmware_id`) |  |
+| Serial port, changes after connecting USB, and path to the preflight JSON |  |
+| Horizontal distance from sensor aperture to cup center (mm) and height difference from aperture to the sample surface (mm) |  |
+| Sensor aperture and sample orientation, and cup dimensions and material |  |
+| Paths to top and side photos or a dimensioned sketch |  |
+| Startup or reset time, warm-up duration, and observed stability |  |
+| Criteria for starting and recovery, and whether they carry over from the previous session |  |
 
-## 逐轮记录
+## Trial log
 
-按先后填表，反复追加。干空白的用量与备样时间填「空杯」。湿度轮填水源、温度及开口面积。先在试验备注写明临时变化，结束后从日志抄写状态与异常。
+Add rows in collection order. For a dry sham, record “empty cup” in the amount and preparation-time field. For a humidity control, record the water source, temperature, and exposed surface area. Log unexpected changes during the trial and copy the status and any issues from the capture log afterward.
 
-| 样次 ID / 组 ID / 组内顺序 | 实际条件与容器 | 用量（g 或 cm²）与备样到放入时间 | 实际开机预热 / 换气时长 | 动作与异常（漏标、碰动、复位、气流等） | 结束状态与补采 ID |
+| Trial ID, block ID, and order within block | Actual condition and container | Amount (g or cm²) and time from preparation to placement | Actual warm-up and air exchange time | Actions and anomalies such as missing markers, movement, resets, or airflow changes | End status and replacement trial ID |
 | --- | --- | --- | --- | --- | --- |
 |  |  |  |  |  |  |
 
-## 空气基线、恢复与湿度复核
+## Air baseline, recovery, and humidity review
 
-| 样次 ID | 基线气阻中位数与趋势 | 基线相对湿度和温度 | 撤样后的气阻、湿度、温度恢复情况 | 是否进入下一轮／理由 |
+| Trial ID | Baseline median gas resistance and trend | Baseline relative humidity and temperature | Gas resistance, humidity, and temperature recovery after removal | Start the next trial? Why? |
 | --- | --- | --- | --- | --- |
 |  |  |  |  |  |
 
-## 湿度对照补记
+## Humidity control notes
 
-| 样次 ID | 目标区间 | 基线相对湿度（%） | 峰值与基线的差（百分点） | 气阻最低点相对基线的湿度变化（百分点） | 放样到湿度峰值（秒） | 温度变化（°C）／重叠与缺口 |
+| Trial ID | Target range | Baseline relative humidity (%) | Peak minus baseline (percentage points) | Change from baseline at the gas-resistance minimum (percentage points) | Placement to peak humidity (seconds) | Temperature change (°C), overlap, and coverage gaps |
 | --- | --- | --- | --- | --- | --- | --- |
-| `hum01` | 实测橙皮变化较低区间 |  |  |  |  |  |
-| `hum02` | 实测橙皮变化中间区间 |  |  |  |  |  |
-| `hum03` | 实测橙皮变化较高区间 |  |  |  |  |  |
-| `hum04`／`hum05` | 选做，记录需要覆盖的区间 |  |  |  |  |  |
+| `hum01` | Lower end of the measured orange-peel humidity changes |  |  |  |  |  |
+| `hum02` | Middle of the measured orange-peel humidity changes |  |  |  |  |  |
+| `hum03` | Upper end of the measured orange-peel humidity changes |  |  |  |  |  |
+| `hum04` / `hum05` | Optional, record the range to cover |  |  |  |  |  |
 
-操作者把现场表保存在采样端。盲测阶段预测侧收到标签已移除的盲包，现场表在预测留档后随真值一起复核。
+The operator keeps this record on the collection side. During blind validation, give the prediction side the packet with labels removed. Share the bench record and true labels together after preserving the predictions.

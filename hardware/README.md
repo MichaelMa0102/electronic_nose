@@ -1,9 +1,9 @@
-# 电子鼻硬件原型
+# Electronic Nose Hardware Prototype
 
-现有台架使用 ESP32-S3-N16R8、BME688 转接板、面包板、4 根杜邦线和 USB 数据线。 [现有物料表](bom/bom.csv)
+The bench setup uses an ESP32-S3-N16R8, a BME688 breakout board, a breadboard, four jumper wires, and a USB data cable. [Bill of materials](bom/bom.csv)
 
-[V2 可调距原型](prototype_v2/README.md)提供小板、半尺寸和全尺寸底座、样品杯托、ESP32-S3 托盘及串口预检步骤。
+The [V2 adjustable-distance prototype](prototype_v2/README.md) includes bases for mini, half-size, and full-size breadboards, a sample cup holder, an ESP32-S3 tray, and a serial preflight procedure.
 
-1. 对照当前板卡丝印接好电源、地和 I²C。 [接线图](wiring/current_wiring.md)
-2. 先确认 I²C 地址 `0x77`，再运行 CSV 采样固件，留一段空载记录作为上板验收。 [固件操作与验收](../firmware/README.md)
-3. 固定传感器面包板、样品容器和线缆的相对位置，同一台架运行橙皮、干假样和湿度控制。可以先用直尺和定位标记做台架，再按实测尺寸打印。 [样品定位夹具](fixtures/README.md)
+1. Connect power, ground, and I²C using the labels printed on your board. [Wiring diagram](wiring/current_wiring.md)
+2. Confirm the I²C address is `0x77`, then run the CSV logger and record an unloaded baseline to check the setup. [Firmware setup and checks](../firmware/README.md)
+3. Keep the sensor breadboard, sample container, and wires in fixed positions for the orange-peel, dry sham, and humidity-control trials. You can start with a ruler and position marks before printing parts to measured dimensions. [Sample positioning jig](fixtures/README.md)

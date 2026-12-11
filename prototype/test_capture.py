@@ -145,13 +145,13 @@ class CaptureTest(unittest.TestCase):
         for second in range(65):
             rec.accept(measurement(second * 1000), second)
         rec.request("baseline", 64.25)
-        self.assertIn("近 40.0 s 的 41 条", messages[-1])
-        self.assertIn("气阻 CV 0.00%", messages[-1])
-        self.assertTrue(any("板上 60.0 s · 300.0 kΩ" in line for line in messages))
+        self.assertIn("41 valid readings over the last 40.0 s", messages[-1])
+        self.assertIn("Gas resistance CV 0.00%", messages[-1])
+        self.assertTrue(any("Board time 60.0 s · 300.0 kΩ" in line for line in messages))
         rec.accept("# START bme688_logger_v1", 65)
         rec.accept(measurement(1000), 66)
         rec.request("baseline", 66.1)
-        self.assertIn("暂无足够", messages[-1])
+        self.assertIn("Not enough recent valid readings", messages[-1])
 
 
 if __name__ == "__main__":

@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>电子鼻 · 实验台</title>
+  <title>Electronic Nose | Test Bench</title>
   <link rel="stylesheet" href="demo.css">
   <script defer src="demo-data.js"></script>
   <script defer src="demo.js"></script>
@@ -11,46 +11,46 @@
 <body>
   <div class="shell">
     <header class="masthead">
-      <div class="brand"><span class="signal" aria-hidden="true"></span>电子鼻实验台</div>
-      <div class="device">ESP32-S3 <span>＋</span> BME688</div>
+      <div class="brand"><span class="signal" aria-hidden="true"></span>Electronic Nose Test Bench</div>
+      <div class="device">ESP32-S3 <span>+</span> BME688</div>
     </header>
     <main>
       <section class="intro" aria-labelledby="title">
-        <div><h1 id="title">气味响应记录</h1><p>回放 10 次橙皮实测，或导入一轮新的串口采集。</p></div>
-        <label class="upload">导入试验<input id="upload" type="file" accept=".csv,.json" multiple aria-label="导入测量 CSV 及可选的 trial.json"></label>
+        <div><h1 id="title">Odor response replay</h1><p>Replay 10 recorded orange-peel trials or import a new serial capture.</p></div>
+        <label class="upload">Import trial<input id="upload" type="file" accept=".csv,.json" multiple aria-label="Import a measurement CSV and an optional trial.json"></label>
       </section>
       <p id="feedback" role="status" class="feedback" hidden></p>
       <div class="workspace">
         <section class="panel plot-panel" aria-labelledby="plot-title">
           <div class="section-heading">
-            <div><p id="source" class="source">历史实测</p><h2 id="plot-title">橙皮试验</h2></div>
-            <div class="controls"><label class="sr-only" for="trial">选择一轮试验</label><select id="trial"></select><button id="play" type="button">播放</button></div>
+            <div><p id="source" class="source">Recorded trial</p><h2 id="plot-title">Orange-peel trial</h2></div>
+            <div class="controls"><label class="sr-only" for="trial">Choose a trial</label><select id="trial"></select><button id="play" type="button">Play</button></div>
           </div>
-          <div class="legend"><span><i class="baseline"></i>基线窗口</span><span><i class="exposure"></i>暴露窗口</span></div>
+          <div class="legend"><span><i class="baseline"></i>Baseline window</span><span><i class="exposure"></i>Exposure window</span></div>
           <section class="plot" aria-labelledby="gas-title">
-            <div class="plot-heading"><h3 id="gas-title"><i class="gas"></i>气体电阻 <small>kΩ</small></h3><output id="gas">—</output></div>
-            <canvas id="gas-plot" role="img" aria-label="气体电阻随板上时间的曲线"></canvas>
+            <div class="plot-heading"><h3 id="gas-title"><i class="gas"></i>Gas resistance <small>kΩ</small></h3><output id="gas">—</output></div>
+            <canvas id="gas-plot" role="img" aria-label="Gas resistance over board time"></canvas>
           </section>
           <section class="plot" aria-labelledby="humidity-title">
-            <div class="plot-heading"><h3 id="humidity-title"><i class="humidity"></i>相对湿度 <small>%RH</small></h3><output id="humidity">—</output></div>
-            <canvas id="humidity-plot" role="img" aria-label="相对湿度随板上时间的曲线"></canvas>
+            <div class="plot-heading"><h3 id="humidity-title"><i class="humidity"></i>Relative humidity <small>%RH</small></h3><output id="humidity">—</output></div>
+            <canvas id="humidity-plot" role="img" aria-label="Relative humidity over board time"></canvas>
           </section>
-          <div class="scrubber"><div><label for="cursor">板上时间</label><output for="cursor" id="clock">—</output><span id="phase"></span></div><input id="cursor" type="range" min="0" value="0" max="0" step="1"></div>
+          <div class="scrubber"><div><label for="cursor">Board time</label><output for="cursor" id="clock">—</output><span id="phase"></span></div><input id="cursor" type="range" min="0" value="0" max="0" step="1"></div>
         </section>
         <aside class="side">
           <section class="panel summary" aria-labelledby="summary-title">
-            <h2 id="summary-title">本轮响应</h2>
+            <h2 id="summary-title">Trial response</h2>
             <dl>
-              <div><dt>气阻最大降幅</dt><dd id="drop">—</dd></div>
-              <div><dt>暴露期间湿度峰值变化</dt><dd id="peak-humidity">—</dd></div>
-              <div><dt>气阻最低时湿度变化</dt><dd id="min-humidity">—</dd></div>
+              <div><dt>Largest drop in gas resistance</dt><dd id="drop">—</dd></div>
+              <div><dt>Peak humidity change during exposure</dt><dd id="peak-humidity">—</dd></div>
+              <div><dt>Humidity change at minimum resistance</dt><dd id="min-humidity">—</dd></div>
             </dl>
             <p id="trial-note" class="note"></p>
           </section>
           <section class="panel comparison" aria-labelledby="comparison-title">
-            <h2 id="comparison-title">10 次橙皮试验</h2><p>气阻最大降幅 · 相对基线</p>
+            <h2 id="comparison-title">10 orange-peel trials</h2><p>Largest drop in gas resistance from baseline</p>
             <div id="trials" class="trials"></div>
-            <p class="note">历史数据只有橙皮。气味分类有待干空白与湿度对照验证。</p>
+            <p class="note">Recorded trials cover orange peel. Odor classification still requires dry blank and humidity controls.</p>
           </section>
         </aside>
       </div>

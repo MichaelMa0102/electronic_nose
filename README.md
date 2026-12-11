@@ -1,19 +1,31 @@
 # Electronic Nose
 
-A beginner-friendly experimental electronic nose based on an ESP32-S3 and Bosch BME688.
+An experimental electronic nose based on an ESP32-S3 and a Bosch BME688 gas sensor.
 
-## 电子鼻项目入口
+## V2 Hardware Design
 
-- [离线回放原型](prototype/demo.html)可播放 10 次实测，交互核对气阻、湿度和阶段窗口。[串口采集与原型使用说明](prototype/README.md)
-- [硬件接线](hardware/wiring/current_wiring.md)、[固件烧录](firmware/README.md)和[样品定位夹具](hardware/fixtures/README.md)用于实机搭建。夹具提供可编辑参数、STL 和预览。
-- [硬件原型 V2](hardware/prototype_v2/README.md)提供可调样品距离的台架、三种面包板底座、CAD 打印件和串口预检。
-- [10 轮实测建模报告](ml/reports/orange_baseline.md)给出历史响应分布和留一轮一致性评分。[对照试验分组训练与预测说明](ml/README.md)
-- [阶段 DDL](docs/project_ddl.md)列出 2026 年 12 月 23 日前的工作与验收条件。[可编辑 Excel 跟踪表](docs/electronic_nose_ddl.xlsx)
-- [现场待办和证据清单](docs/physical_blockers.md)按依赖给出实际开工步骤。[台架采样手册](docs/bench_runbook.md)
-- [采集质检](ml/review_sessions.py)整理有效样次及湿度覆盖。[冻结、批量盲测和揭盲](ml/README.md#冻结模型批量盲测和揭盲)
-- [橙皮分析快照](archive/orange-analysis/README.md)和[早期 Arduino 草图](firmware/legacy/README.md)保留了工作区中的历史导出与原始草图。
+The open bench fixture holds the sensor on the left, the ESP32-S3 on the rear tray, and the sample cup on an adjustable carrier on the right. The two views show the same small-breadboard configuration.
 
-第一轮现场工作是确认 USB 串口、固定装置并预跑，然后采橙皮与干空白配对数据。历史资料目前只有橙皮实测，已可验证响应重复性，分类性能仍需真实对照及未见日期验证。
+**Hardware CAD layout (top view)**
+
+![Top-down CAD layout showing the BME688, ESP32-S3, and adjustable sample carrier](hardware/prototype_v2/top_view.png)
+
+**Expected bench assembly (CAD render)**
+
+![Isometric CAD render of the expected V2 bench assembly](hardware/prototype_v2/assembly.png)
+
+[Hardware drawings, assembly instructions, and print files](hardware/prototype_v2/README.md)
+
+## Project Guide
+
+- [Offline replay prototype](prototype/demo.html) replays ten recorded trials and lets you inspect gas resistance, humidity, and trial phases. See the [serial capture and replay guide](prototype/README.md).
+- [Wiring](hardware/wiring/current_wiring.md), [firmware upload](firmware/README.md), and the [sample positioning fixture](hardware/fixtures/README.md) cover physical setup. The fixture includes editable parameters, an STL file, and a preview.
+- [V2 bench prototype](hardware/prototype_v2/README.md) includes an adjustable sample distance, three breadboard base options, printable CAD parts, and a serial preflight check.
+- The [ten-trial modeling report](ml/reports/orange_baseline.md) summarizes historical responses and leave-one-trial-out consistency scores. See the [guide to grouped control-trial training and prediction](ml/README.md).
+- The [project schedule](docs/project_ddl.md) covers the work and acceptance criteria through December 23, 2026. An [editable Excel tracker](docs/electronic_nose_ddl.xlsx) is also available.
+- The [bench handoff checklist](docs/physical_blockers.md) lists setup steps and evidence in dependency order. See the [bench sampling guide](docs/bench_runbook.md).
+- [Capture quality review](ml/review_sessions.py) summarizes valid trials and humidity coverage. See [model freezing, blind validation, and unblinding](ml/README.md#freeze-the-model-run-blind-validation-and-unblind).
+- The [orange-peel analysis archive](archive/orange-analysis/README.md) and [early Arduino sketches](firmware/legacy/README.md) preserve historical exports and original sketches.
 
 ## Orange-peel trials
 
@@ -25,29 +37,32 @@ Recompute the historical series from the repository root using the dependencies 
 python electronic_nose_10_trials_github_update/ml/analyze_orange_trials.py --output-dir ../orange-analysis
 ```
 
-The command writes the summary and figures to `orange-analysis` next to the checkout. The next collection uses paired orange and dry sham runs, followed by a separate humidity-control pilot. [Control experiment protocol](experiments/013_orange_control_protocol.md)
+The command writes the summary and figures to `orange-analysis` next to the checkout. The control protocol pairs orange-peel runs with dry shams and includes a separate humidity-control pilot. These experiments are needed to evaluate classification on previously unseen collection days. [Control experiment protocol](experiments/013_orange_control_protocol.md)
 
 ## Goal
 
 ### Version 1
+
 Recognize a small set of known odors from BME688 response patterns using machine learning.
 
 Initial target classes:
+
 - Clean air
 - Coffee
 - Orange
 - Peppermint
 
 ### Version 2 — Long-term research direction
+
 Analyze an odor at one location, transmit a digital odor representation, and reconstruct a perceptually similar smell at another location using a controlled scent generator.
 
-> Version 2 is a much harder research problem. This repository currently focuses on Version 1.
+This repository focuses on Version 1.
 
 ## Early research
 
 [July 2026 SVD and sensor-shift experiments](research/svd-sensor-shift/README.md) contains two public-data studies, with analysis code, aggregate results, and the exploratory Jacobian notebook.
 
-## Current Hardware
+## Hardware components
 
 - ESP32-S3-N16R8
 - BME688 breakout
@@ -59,42 +74,21 @@ Analyze an odor at one location, transmit a digital odor representation, and rec
 ## Wiring
 
 | BME688 | ESP32-S3 | Purpose |
-|---|---|---|
+| --- | --- | --- |
 | VIN | 3V3 | Power |
 | GND | GND | Ground |
 | SDI | GPIO 8 | I2C SDA |
 | SCK | GPIO 9 | I2C SCL |
 
-Leave `3Vo`, `SDO`, and `CS` unconnected for the current I2C setup.
-
-## Current Status
-
-- [x] Select ESP32-S3 and BME688
-- [x] Solder BME688 header
-- [x] Verify no obvious VIN-GND short
-- [x] Connect BME688 to ESP32-S3
-- [x] Upload code to ESP32
-- [x] Detect BME688 over I2C at `0x77`
-- [x] Read temperature, humidity, pressure, gas resistance
-- [x] Output structured CSV from the BME688 firmware
-- [x] Record and visualize ten orange-peel trials
-- [ ] Establish stable clean-air baseline
-- [ ] Run the paired orange and dry sham protocol
-- [ ] Run a humidity-control pilot
-- [ ] Collect a multi-odor dataset
-- [ ] Train first classifier
-- [ ] Evaluate classifier on unseen trials
-- [ ] Build real-time Version 1 demo
+Leave `3Vo`, `SDO`, and `CS` unconnected for this I2C setup.
 
 ## Important ML Rule
 
-Do **not** randomly split individual time samples from the same trial into both training and test data.
-
-The model must be tested on entire trials it has never seen before. Otherwise accuracy can look much better than real-world performance.
+Keep the samples from each trial together when splitting training and test data. Test on entire trials held out from training to obtain a realistic estimate of performance.
 
 ## Safety
 
-Avoid exposing the sensor to flammable solvent vapors, unknown chemicals, corrosive gases, toxic substances, or very high VOC concentrations. Do not touch or contaminate the BME688 sensing area.
+Avoid exposing the sensor to flammable solvent vapors, unknown chemicals, corrosive gases, toxic substances, or very high VOC concentrations. Keep the BME688 sensing area clean and avoid touching it.
 
 ## License
 

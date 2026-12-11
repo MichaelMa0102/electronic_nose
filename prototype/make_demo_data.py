@@ -20,7 +20,7 @@ def main():
         frame = pd.read_csv(source)
         summary = archive["summarize"](name, frame, config)
         if not (frame["elapsed_ms"].diff().dropna() > 0).all():
-            raise ValueError(f"非递增板上时间 {source}")
+            raise ValueError(f"Board timestamps do not increase in {source}")
         samples = [
             [int(clock), float(gas), float(humidity), float(temperature)]
             for clock, gas, humidity, temperature in frame[["elapsed_ms", "gas_ohm", "humidity_pct", "temp_c"]]
@@ -37,7 +37,7 @@ def main():
         })
     destination = PROTOTYPE / "demo-data.js"
     destination.write_text("window.ORANGE_TRIALS = " + json.dumps(trials, separators=(",", ":"), allow_nan=False) + ";\n", encoding="utf-8")
-    print(f"已打包 {len(trials)} 轮实测数据，{sum(len(trial['samples']) for trial in trials)} 条读数")
+    print(f"Packaged {len(trials)} recorded trials with {sum(len(trial['samples']) for trial in trials)} readings")
 
 
 if __name__ == "__main__":

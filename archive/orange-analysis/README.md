@@ -1,7 +1,7 @@
-# 橙皮试验分析快照
+# Orange-peel trial analysis snapshot
 
-这里保留工作区 `orange-analysis` 的 CSV 与图表。十轮汇总收录气阻最低时的相对湿度及其与湿度峰值的时间差。使用 [历史分析脚本](../../electronic_nose_10_trials_github_update/ml/analyze_orange_trials.py) 可从原始数据重新计算，使用 [建模报告](../../ml/reports/orange_baseline.md) 可查看当前的留一轮参照结果。
+This archive preserves the CSVs and figures from the `orange-analysis` workspace. The ten-trial summary includes the relative humidity at minimum gas resistance and the time from that measurement to peak humidity. Use the [historical analysis script](../../electronic_nose_10_trials_github_update/ml/analyze_orange_trials.py) to recompute the results from the raw data and the [modeling report](../../ml/reports/orange_baseline.md) to review the current leave-one-trial-out reference.
 
-- [十轮汇总](data/processed/orange_trials_10_summary.csv)
-- [逐轮对比](data/processed/orange_trials_comparison.csv)
-- [图表](figures/)
+- [Ten-trial summary](data/processed/orange_trials_10_summary.csv)
+- [Trial-by-trial comparison](data/processed/orange_trials_comparison.csv)
+- [Figures](figures/)

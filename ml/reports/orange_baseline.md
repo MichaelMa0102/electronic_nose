@@ -1,16 +1,16 @@
-# 10 次橙皮实测 · 响应与参照模型
+# Ten recorded orange-peel trials: response and reference model
 
-已从 10 个原始 CSV 重新计算。10/10 次暴露期间气体电阻下降 47.9%–94.5%，中位数 65.6%，均值 68.3%。历史基线窗口内变异系数最大为 0.748%。
+Results were recalculated from 10 original CSV files. Gas resistance fell in 10 of 10 trials during exposure. Drops ranged from 47.9% to 94.5%, with a median of 65.6% and a mean of 68.3%. The largest coefficient of variation in a historical baseline window was 0.748%.
 
-暴露窗口峰值相对湿度上升 2.1–30.7 个百分点。在气体电阻最低的同一采样点，相对湿度变化为 0.8–17.2 个百分点。
+Peak relative humidity during exposure rose by 2.1 to 30.7 percentage points. Relative humidity at the sample with minimum gas resistance changed by 0.8 to 17.2 percentage points.
 
-## 留一轮历史参照
+## Leave-one-trial-out historical reference
 
-每一轮取全暴露窗口的最大气体电阻降幅，以及暴露开始后 45 秒内的平均降幅。其余九轮各自计算这两项特征的中位数与四分位距。待评轮次在两项特征上的离中位数距离各除以四分位距，再取均方根。分数越高，气阻响应幅度与参照差别越大。
+Two features describe each trial: the largest gas-resistance drop across the full exposure window and the mean drop in the first 45 seconds after exposure begins. For each feature, the other nine trials provide a median and interquartile range. The score is the root-mean-square distance of the held-out trial's two features from those medians, after scaling each distance by its interquartile range. A higher score indicates that the gas-resistance response differs more from the historical reference.
 
-留一分数范围为 0.08–2.46，orange_003 得分最高。该分数用于复查历史波形，当前样本只覆盖橙皮，分类、未知气味误报率和决策阈值仍需对照实验。正式评估需使用实际摆放与移除标记，以及跨日的干空白和湿度对照。
+Leave-one-trial-out scores ranged from 0.08 to 2.46. orange_003 had the highest score. The score helps prioritize historical waveforms for review. The current sample covers orange peel only. Classification, false-positive rates for unknown odors, and decision thresholds require control experiments. Formal evaluation needs actual sample-placement and removal markers and dry-sham and humidity controls collected across multiple days.
 
-| 轮次 | 气阻最大降幅 | 气阻最低点的湿度变化 | 留一分数 |
+| Trial | Largest gas-resistance drop | Humidity change at minimum gas resistance | Held-out score |
 | --- | ---: | ---: | ---: |
 | orange_001 | 51.3% | +1.6 pp | 0.56 |
 | orange_002 | 61.1% | +3.7 pp | 0.20 |
@@ -23,6 +23,6 @@
 | orange_009 | 47.9% | +9.0 pp | 0.73 |
 | orange_010 | 80.4% | +2.0 pp | 1.69 |
 
-orange_002 的摆放时间有约 9 秒不确定性，orange_003 的历史基线只有约 23 秒。orange_006 在开始时关闭空调，orange_008 湿度变化较大。详见逐轮 CSV 中的时间窗、湿度时差和实验备注。
+Sample placement in orange_002 is uncertain by about 9 seconds, and the historical baseline in orange_003 spans just 23 seconds. The air conditioner was turned off at the start of orange_006, and humidity changed substantially during orange_008. The per-trial CSV lists time windows, humidity timing differences, and experiment notes.
 
-![实测轮次响应与留一分数](orange_consistency.png)
+![Recorded trial responses and held-out reference scores](orange_consistency.png)

@@ -1,25 +1,25 @@
-# ESP32-S3 采样固件
+# ESP32-S3 Sampling Firmware
 
-| 草图 | 用途 |
+| Sketch | Purpose |
 | --- | --- |
-| [`i2c_scanner`](i2c_scanner/i2c_scanner.ino) | 检查 I²C 总线，现有模块曾读到 `0x77` |
-| [`bme688_readout`](bme688_readout/bme688_readout.ino) | 上电时手动确认温度、相对湿度、气压和气敏电阻 |
-| [`bme688_logger`](bme688_logger/bme688_logger.ino) | 连续记录可供上位机保存的 CSV |
+| [`i2c_scanner`](i2c_scanner/i2c_scanner.ino) | Check the I²C bus. The current module has responded at `0x77`. |
+| [`bme688_readout`](bme688_readout/bme688_readout.ino) | Manually verify temperature, relative humidity, pressure, and gas resistance after powering up. |
+| [`bme688_logger`](bme688_logger/bme688_logger.ino) | Stream CSV readings for recording on the host computer. |
 
-## 编译和上板
+## Compiling and Uploading
 
-1. 按[接线表](../hardware/wiring/current_wiring.md)连接现有 ESP32-S3-N16R8 和 BME688。
-2. Arduino IDE 安装 Espressif 的 `esp32` 板卡核心及 `Adafruit BME680 Library`，同时安装库管理器提示的依赖。当前项目的本地环境使用 esp32 `3.3.11` 和 Adafruit BME680 `2.0.6`。
-3. 选开发板对应的型号。通用 `ESP32S3 Dev Module` 对 N16R8 可核对 `Flash Size` 为 `16MB`、`PSRAM` 为 `OPI PSRAM`。直连 ESP32-S3 原生 USB 口时把 `USB CDC On Boot` 设为 `Enabled`。使用板载 USB 转 UART 口时把它设为 `Disabled`。以插拔对照找到该连接器对应的 COM 口。 [Espressif USB CDC 指南](https://docs.espressif.com/projects/arduino-esp32/en/latest/tutorials/cdc_dfu_flash.html) · [Espressif 串口排查](https://docs.espressif.com/projects/arduino-esp32/en/latest/troubleshooting.html)
-4. 首次接线时先烧录 `i2c_scanner` 检查地址，再烧录 `bme688_logger`。以 `115200` 打开 Arduino 串口监视器查看输出。改用项目采集程序前，先关闭串口监视器。
+1. Connect the ESP32-S3-N16R8 and BME688 as shown in the [wiring table](../hardware/wiring/current_wiring.md).
+2. In the Arduino IDE, install Espressif's `esp32` board core and the `Adafruit BME680 Library`, along with any dependencies requested by the Library Manager. The project's local environment uses esp32 `3.3.11` and Adafruit BME680 `2.0.6`.
+3. Select the board model that matches your hardware. For the N16R8 with the generic `ESP32S3 Dev Module` selected, check that `Flash Size` is `16MB` and `PSRAM` is `OPI PSRAM`. Set `USB CDC On Boot` to `Enabled` when using the ESP32-S3's native USB port. Set it to `Disabled` when using the board's USB-to-UART port. Compare the COM port list before and after plugging in the board to identify the port for the chosen connector. [Espressif USB CDC guide](https://docs.espressif.com/projects/arduino-esp32/en/latest/tutorials/cdc_dfu_flash.html) · [Espressif serial troubleshooting](https://docs.espressif.com/projects/arduino-esp32/en/latest/troubleshooting.html)
+4. On the first wiring check, upload `i2c_scanner` to confirm the address, then upload `bme688_logger`. Open the Arduino Serial Monitor at `115200` to inspect its output. Close the monitor before switching to the project's capture program.
 
-使用 Arduino CLI 复现编译时，从 `research` 目录运行以下命令。使用 USB 转 UART 时去掉 `CDCOnBoot=cdc` 对应的选项。
+To reproduce the build with the Arduino CLI, run the following command from the `research` directory. Omit the `CDCOnBoot=cdc` option when using USB-to-UART.
 
 ```powershell
 arduino-cli compile --fqbn 'esp32:esp32:esp32s3:FlashSize=16M,PSRAM=opi,CDCOnBoot=cdc' firmware/bme688_logger
 ```
 
-## 串口格式和验收
+## Serial Format and Checks
 
 ```text
 # START bme688_logger_v1
@@ -27,7 +27,7 @@ elapsed_ms,temp_c,humidity_pct,pressure_hpa,gas_ohm
 369,25.575,60.747,1019.640,424984
 ```
 
-- 数值例取自历史数据。`elapsed_ms` 是板卡初始化成功后的读数时间，气敏电阻单位为 Ω。以板载时间差计算实际间隔和试验时长。
-- 加热为 `320 °C / 150 ms`，每次单点测量后留 `1000 ms` 间隔。历史配置下约每 `1.37 s` 一行，供电、串口和库版本变化都应记录。
-- `#` 开头为诊断信息。初始化失败时每秒尝试一次。读数无效时只发送含时间的 `# WARNING`，相邻有效行保留实际时间差。固件通过 Adafruit 接口检查零值和未更新读数，硬件状态在台架上确认。 [Adafruit 读数实现](https://github.com/adafruit/Adafruit_BME680/blob/master/Adafruit_BME680.cpp)
-- 上板后跑一轮至少 5 分钟的空载连读，核对 `elapsed_ms` 持续增加、气敏电阻为正、温湿压可读，同时回看警告与数据间断。在单独的连通性检查中按一次复位，确认采集端识别新启动并中止当次记录。真实对照试验按[协议 013](../experiments/013_orange_control_protocol.md)记录预热、恢复和放置动作。
+- The example is from historical data. `elapsed_ms` is the reading time since successful board initialization. Gas resistance is in Ω. Use differences in the board timestamps to calculate observed intervals and trial duration.
+- The heater runs at `320 °C / 150 ms`, with a `1000 ms` pause after each measurement. The historical configuration produced one line about every `1.37 s`. Record any changes to power, the serial connection, or library versions.
+- Lines beginning with `#` carry diagnostics. If initialization fails, the firmware retries every second. If a reading is invalid, it sends only a timestamped `# WARNING`, so the time difference between successive valid rows remains accurate. The firmware uses the Adafruit interface to check for zero or stale readings. Confirm the hardware state on the bench. [Adafruit readout implementation](https://github.com/adafruit/Adafruit_BME680/blob/master/Adafruit_BME680.cpp)
+- After uploading, run an unloaded reading session for at least five minutes. Verify that `elapsed_ms` increases, gas resistance is positive, and temperature, humidity, and pressure are readable. Review warnings and data gaps. In a separate connectivity check, press Reset once and confirm that the capture program detects a fresh boot and stops the active recording. For control trials, log warm-up, recovery, and placement events following [protocol 013](../experiments/013_orange_control_protocol.md).

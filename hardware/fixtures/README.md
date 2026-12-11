@@ -1,31 +1,31 @@
-# 样品定位夹具
+# Sample Positioning Jig
 
-夹具用于复现同一传感器和圆形样品容器的摆放位置。左侧三边限位面包板，保留一边让板子滑入和让线缆离开。右侧分段圆环定位样品容器，沿两侧缺口取放。传感器开孔朝上，周围空气可流通，容器和样本都与传感器保持物理间距。
+The jig holds the sensor and round sample container in repeatable positions. On the left, three edges locate the breadboard, with one side open for insertion and cable routing. On the right, a segmented ring locates the container, with two gaps for lifting it out. Keep the sensor opening facing upward and exposed to airflow. Keep both the container and the sample physically separated from the sensor.
 
-- [可编辑 OpenSCAD 模型](sample_positioning_jig.scad)
-- [默认尺寸 STL](sample_positioning_jig.stl)
-- [默认尺寸渲染图](sample_positioning_jig.png)
+- [Editable OpenSCAD model](sample_positioning_jig.scad)
+- [STL at default dimensions](sample_positioning_jig.stl)
+- [Render at default dimensions](sample_positioning_jig.png)
 
-## 测量和打印
+## Measuring and Printing
 
-默认值是可调整的建模示例。底板约 `122.7 × 57.4 × 6 mm`，面包板示例为 `46 × 35 mm`，圆容器落入限位圈的位置外径为 `40 mm`。传感器开孔中心和容器中心的水平投影间距为 `65 mm`。样品表面实际距离还取决于容器、放样位置和高度，上台架后用直尺测量。
+The defaults are adjustable modeling examples. The base is approximately `122.7 × 57.4 × 6 mm`. The example breadboard is `46 × 35 mm`, and the outer diameter where the round container seats in the ring is `40 mm`. The horizontal center-to-center distance from the sensor opening to the container is `65 mm`. The actual distance to the sample surface depends on the container and the sample's placement and height. Measure it on the assembled bench with a ruler.
 
-| 参数 | 测量方式 |
+| Parameter | How to measure |
 | --- | --- |
-| `breadboard_length_mm`、`breadboard_width_mm` | 测量装传感器的面包板长宽。长边沿插入方向，右边和前边贴住对应限位。 |
-| `chip_x_from_board_left_mm`、`chip_y_from_board_front_mm` | 面包板插入口朝左，前限位朝向操作者。从面包板左边、前边分别量到 BME688 开孔中心。 |
-| `holder_outside_diameter_mm` | 测量两只同规格容器实际贴合限位圈那一圈的外径。 |
-| `center_spacing_mm` | 根据试采确定水平中心距。需要的间距若放不下实测面包板和容器，先调整摆放再更新尺寸。 |
-| `clearance_mm` | 面包板宽向间隙和容器直径余量。根据试打尺寸调整。 |
+| `breadboard_length_mm`, `breadboard_width_mm` | Measure the breadboard holding the sensor. The long edge runs along the insertion direction, with the right and front edges against their corresponding stops. |
+| `chip_x_from_board_left_mm`, `chip_y_from_board_front_mm` | With the breadboard opening on the left and the front stop facing the operator, measure from the left and front edges of the breadboard to the center of the BME688 opening. |
+| `holder_outside_diameter_mm` | For two containers of the same type, measure the outer diameter where each contacts the locating ring. |
+| `center_spacing_mm` | Choose the horizontal center-to-center distance from pilot data. If the desired spacing cannot fit the measured breadboard and container, adjust their placement before updating the dimensions. |
+| `clearance_mm` | Clearance across the breadboard and allowance on the container diameter. Adjust after a test print. |
 
-在 OpenSCAD 修改参数后按 F6 渲染，再导出 STL。也可在本目录运行下列命令，把示例里的容器尺寸换成实测值后导出新件。 [OpenSCAD 命令行说明](https://files.openscad.org/documentation/manual/Using_OpenSCAD_in_a_command_line_environment.html)
+After changing parameters in OpenSCAD, press F6 to render, then export the STL. You can also run the following command in this directory, replacing the example container diameter with your measurement. [OpenSCAD command-line documentation](https://files.openscad.org/documentation/manual/Using_OpenSCAD_in_a_command_line_environment.html)
 
 ```powershell
 openscad.com --hardwarnings -D 'holder_outside_diameter_mm=42' -o sample_positioning_jig_custom.stl sample_positioning_jig.scad
 ```
 
-## 台架试装与无打印方案
+## Trial Assembly and an Alternative to Printing
 
-1. 装入面包板后把 USB 线和杜邦线布在夹具外侧，手动换样时确认传感器板不随之晃动。使用同规格干净容器，分别保留给橙皮、干假样和湿度验证。
-2. 每次把样本摆到容器同一侧和位置，记录开孔中心到样本中心的水平距离及相对高度。确认容器、边墙和手的动作不会遮挡开孔。用未放样时的空载读数检查夹具和容器对基线的影响。
-3. 暂无打印机时，在平整工作台上用直尺标记面包板的两条边、容器轮廓和开孔中心参考点，用低气味、已清洁的硬质定位块复现摆放位置。拍一张顶视图和一张侧视图，把尺寸写进试验记录。
+1. After inserting the breadboard, route the USB cable and jumper wires outside the jig. Confirm that changing the sample does not move the sensor board. Use clean, matching containers dedicated separately to orange peel, the dry sham, and humidity checks.
+2. Place the sample on the same side of the container and in the same spot every time. Record the horizontal distance and height difference from the center of the sensor opening to the center of the sample. Check that the container, its walls, and your hands do not obstruct the opening. Use unloaded readings to evaluate how the jig and container affect the baseline.
+3. If a printer is unavailable, use a ruler to mark two breadboard edges, the container outline, and a reference point for the center of the sensor opening on a flat work surface. Reproduce the placement with clean, rigid, low-odor blocks. Take one top-view and one side-view photo and record the measurements in the trial log.

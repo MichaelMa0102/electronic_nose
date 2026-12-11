@@ -1,16 +1,16 @@
-# 电子鼻采集与回放原型
+# Electronic Nose Capture and Replay
 
-台架要回答一个工程问题：固定样品位置后，能否用同一套操作记录、核对并复放橙皮与干空白的完整响应。原型把板上读数和人工动作统一到同一时间轴，并将可审核的记录交给建模模块。
+The bench setup tests whether the same procedure can record, review, and replay the full responses to orange peel and dry blanks at a fixed sample position. The prototype aligns board readings and manual actions on one timeline and gives the modeling tools a reviewable record.
 
-## 回放已有试验
+## Replay recorded trials
 
-双击 [demo.html](demo.html) 即可离线打开。下拉选择一轮实测，或点击右侧条形图切换试验。点击「播放」加速回放，拖动时间滑条可以同步查看气阻和湿度读数。基线与暴露窗口来自历史实验记录。导入新的试验时，选中同一会话的 `measurements.csv` 和 `trial.json`，即可显示打点与统计。只选 CSV 时显示原始曲线。
+Open [demo.html](demo.html) locally for offline replay. Choose a recorded trial from the menu or select it in the comparison chart. Select **Play** for accelerated playback, or move the time slider to inspect gas resistance and relative humidity together. The baseline and exposure windows come from the original trial records. To inspect the markers and response metrics for a new trial, import `measurements.csv` and `trial.json` from the same session. You can also import the CSV alone to view the raw curves.
 
-改动历史分析窗口后，在 `research` 下运行 `python prototype/make_demo_data.py` 来刷新回放数据。生成过程沿用历史分析脚本的真实原始 CSV、基线与暴露配置。[历史分析脚本](../electronic_nose_10_trials_github_update/ml/analyze_orange_trials.py)
+After changing the historical analysis windows, run `python prototype/make_demo_data.py` from the repository root to regenerate the replay data. The generator reuses the raw CSVs and baseline and exposure settings from the [historical analysis script](../electronic_nose_10_trials_github_update/ml/analyze_orange_trials.py).
 
-## 采集一轮实机试验
+## Capture a hardware trial
 
-用当前 [ESP32-S3 固件](../firmware/README.md) 和 [固定台架](../hardware/fixtures/README.md)。插好数据 USB 线，关闭可能占用同一串口的 Arduino Serial Monitor。在 `research` 下运行以下命令，将 `COMx`、日期和编号换成实测信息。预跑使用单独的会话目录。
+Use the current [ESP32-S3 firmware](../firmware/README.md) and [positioning fixture](../hardware/fixtures/README.md). Connect a USB data cable and close the Arduino Serial Monitor or any other program using the same port. Run these commands from the repository root. Replace `COMx`, the date, and the identifiers with your trial details. Use a separate session directory for pilot runs.
 
 ```powershell
 python -m pip install -r prototype/requirements.txt
@@ -19,27 +19,27 @@ python prototype/capture.py probe --port COMx --seconds 15
 python prototype/capture.py capture --port COMx --trial-id pilot01 --label dry_sham --day-id 2026-12-04 --block-id pilot01 --sessions data/pilot_sessions --live
 ```
 
-`probe` 在短时间内检查是否收到有效 CSV、板上时钟是否递增及是否有采集警告，并输出 JSON。它用于接线和烧录后的连通性检查，不会创建试验目录。[硬件原型 V2](../hardware/prototype_v2/README.md)
+The `probe` command performs a brief serial check and reports JSON. It verifies that correctly formatted CSV readings arrive, that board timestamps increase, and whether capture warnings were reported. Use it after wiring and flashing the firmware. It creates no trial directory. [See the V2 hardware prototype](../hardware/prototype_v2/README.md).
 
-| 动作 | 在正在运行的终端输入 |
+| Action | Command to enter in the capture terminal |
 | --- | --- |
-| 预热、洁净空气置换并确认基线稳定后开始。基线窗口为开始后 50–90 秒 | `start` |
-| 约第 100 秒，放入准备好的样品座并尽快按回车打点 | `placed` |
-| 约第 200 秒，移除样品座并打点 | `removed` |
-| 到第 300 秒且取得足够的恢复数据 | `end` |
-| 查看最新读数、记下房间／通风／样品距离等，或中止本轮 | `status`、`note 观察`、`abort 原因` |
-| 查看最近约 40 秒基线的气阻 CV、前后变化及温湿度范围 | `baseline` |
+| Let the sensor warm up, flush with clean air, and confirm that the baseline is stable. The baseline window runs from 50 to 90 seconds after starting. | `start` |
+| At about 100 seconds, insert the prepared sample carrier and press Enter promptly to mark the action. | `placed` |
+| At about 200 seconds, remove the sample carrier and mark the action. | `removed` |
+| End at or after 300 seconds once you have enough recovery data. | `end` |
+| Check the latest reading, record details such as the room, ventilation, or sample distance, or abort the trial. | `status`, `note TEXT`, or `abort REASON` |
+| Check the coefficient of variation of gas resistance, the change between the first and second halves of the window, and the temperature and humidity ranges over the last approximately 40 seconds. | `baseline` |
 
-动作时刻是键盘确认附近的板上时间估计。`trial.json` 保留估计值及其前后两条读数的板上时间，另外还需考虑操作和按键之间的延迟。`serial.txt` 保留从打开串口开始接收到的原始字节与诊断。`measurements.csv` 保留开始动作前一帧到结束动作后一帧的有效读数。每轮使用唯一编号，出现复位或断开时保留中断记录并换编号补采。
+The tool estimates each action's board timestamp from the readings immediately before and after the operator presses Enter. The `trial.json` file records the estimate and both surrounding board timestamps. Allow for the delay between the action and the key press. The `serial.txt` file keeps the raw bytes and diagnostics received from the moment the serial port opened. The `measurements.csv` file keeps valid readings from one reading before the start marker through one reading after the end marker. Use a unique ID for each trial. If the board resets or disconnects, keep the interrupted record and repeat the capture with a new ID.
 
-正式配对改用默认的 `data/sessions` 目录。两轮使用同一 `day_id` 和 `block_id`，各自有唯一 `trial_id`。样品量、切好到放入的时间、传感器与样品座的距离、实际预热和恢复时间可写入 `note` 或实验表。串口工具完成的是时间顺序与数据连续性的基本检查，进训练前还要审核基线、异常操作与实验条件。[实验记录模板](../experiments/TEMPLATE.md) · [配对与湿度对照规程](../experiments/013_orange_control_protocol.md)
+Use the default `data/sessions` directory for the main paired trials. Give the two trials the same `day_id` and `block_id` but different `trial_id` values. Record the sample amount, the time between cutting and placing the sample, the sensor-to-carrier distance, and the actual warm-up and recovery durations with the `note` command or on the trial sheet. The serial tool checks event order and data continuity. Review the baseline, irregular actions, and trial conditions before training. [Trial record template](../experiments/TEMPLATE.md) · [Paired-trial and humidity-control protocol](../experiments/013_orange_control_protocol.md)
 
-加上 `--live` 后，终端约每 5 秒刷新一次气阻、温度和相对湿度。`baseline` 可以在预热或洁净空气置换时使用，显示实际覆盖时长和最长采样间隔。稳定性的判断根据预跑与现场记录确定。完整操作见 [台架采样手册](../docs/bench_runbook.md)。
+With `--live`, the terminal reports gas resistance, temperature, and relative humidity about every five seconds. Use `baseline` during warm-up or the clean-air flush to check the time covered and the longest sample gap. Use the pilot run and on-site records to assess stability. [See the bench sampling runbook](../docs/bench_runbook.md).
 
-## 汇总供建模使用
+## Build a manifest for modeling
 
 ```powershell
 python prototype/capture.py manifest --sessions data/sessions --output data/processed/trial_manifest.csv
 ```
 
-汇总只读取通过基本检查的真实串口记录。`review_required`、`interrupted` 和 `aborted` 会话只保留原始记录和原因。盲测在 `data/blind_sessions` 留存，揭盲后可重复指定 `--sessions` 合并多处清单，再把盲测日期作为 `--holdout-day` 交给 [训练入口](../ml/README.md)。
+The manifest includes hardware trials recorded over serial that passed the basic checks. Sessions marked `review_required`, `interrupted`, or `aborted` retain their raw records and the reason. Keep blinded trials in `data/blind_sessions`. After unblinding, repeat `--sessions` to merge manifests from multiple directories, then use `--holdout-day` to pass the blinded trial date to the [training tool](../ml/README.md).

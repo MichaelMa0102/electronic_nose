@@ -1,13 +1,13 @@
-# 电子鼻台架采样手册
+# Electronic Nose Bench Sampling Guide
 
-先用现有面包板和纸胶带标记搭台。做完 3 次预跑并确认可回放，再按已排定的顺序采 10 对橙皮／干空白。每轮至少记录 5 分钟，另留预热和恢复时间。阶段日期见 [DDL](project_ddl.md)。
+Set up the available breadboard and mark the positions with masking tape. Complete three replayable pilot runs, then collect ten orange-peel/dry-sham pairs in the scheduled order. Record each run for at least five minutes, with extra time for warm-up and recovery. See the [project schedule](project_ddl.md) for phase dates.
 
-## 1. 无打印机也能开台
+## 1. Set up the bench without a printer
 
-1. 断开 USB 后，按 [接线图](../hardware/prototype_v2/wiring.png)连接 `3V3 ↔ VIN`、`GND ↔ GND`、`GPIO 8 ↔ SDI`、`GPIO 9 ↔ SCK`。首次接线可先做 I²C 扫描，再烧录现有 logger。[固件与烧录步骤](../firmware/README.md)
-2. 在平桌上标出面包板两条参考边、传感器开孔和同规格杯的固定轮廓。用干净、低气味的定位块固定重复放样的位置。预跑可从开孔到杯中心水平约 80 mm 开始，记录实际距离和高差。杯口、手和线缆要留出空间，让传感器开孔保持敞开。拍有尺子的顶视和侧视各一张，也可画带尺寸的草图。[台架布局](../hardware/prototype_v2/README.md)
-3. 准备同规格的三个杯子，分别用于橙皮、干空白和湿度对照。固定放样方向、杯子位置和台架通风条件。记录空调、风扇、门窗以及其他气味源。每轮开始前用 `baseline` 看最近约 40 秒气阻是否仍持续漂移，并核对温湿度。记录从上电到开始的实际时长，以及撤样后的实际洁净空气置换时长。
-4. 插好数据 USB，关闭 Arduino 串口监视器。在 `research` 目录打开 PowerShell，安装依赖、查新增串口，再保存一次预检。`COMx`、装置和固件版本替换为现场信息。
+1. Unplug USB before wiring. Connect `3V3 ↔ VIN`, `GND ↔ GND`, `GPIO 8 ↔ SDI`, and `GPIO 9 ↔ SCK` as shown in the [wiring diagram](../hardware/prototype_v2/wiring.png). On the first connection, run an I2C scan before uploading the logger. [Firmware and upload steps](../firmware/README.md)
+2. On a level bench, mark two reference edges of the breadboard, the sensor aperture, and the location of the identical cup used in each run. Use clean, low-odor stops to place samples consistently. For the pilot, start with about 80 mm horizontally between the aperture and cup center. Record the actual distance and height difference. Allow clearance for the cup opening, the operator's hand, and cables. Keep the sensor aperture exposed. Take one top view and one side view with a ruler, or draw a dimensioned sketch. [Bench layout](../hardware/prototype_v2/README.md)
+3. Prepare three identical cups for orange peel, dry sham, and humidity control. Keep the sample orientation, cup position, and ventilation consistent. Record air conditioning, fans, doors, windows, and other odor sources. Before each run, use `baseline` to check whether gas resistance has continued drifting over the last 40 seconds and review temperature and humidity. Record the elapsed time from power-on to trial start and the actual clean-air exchange time after removal.
+4. Connect USB with a data cable. Close the Arduino serial monitor. Open PowerShell in the repository root, install the dependencies, identify the new port, and save a preflight record. Replace `COMx`, the fixture, and the firmware version with the actual values.
 
 ```powershell
 python -m pip install -r prototype/requirements.txt
@@ -17,7 +17,7 @@ $port = 'COMx'
 $day = Get-Date -Format 'yyyy-MM-dd'
 $sensor = 'bme688_01'
 $fixture = 'desktop_marks_v1'
-$firmware = '这里填实际烧录版本'
+$firmware = 'actual_uploaded_version'
 $evidence = "data/bench_notes/$day"
 New-Item -ItemType Directory -Path $evidence -Force | Out-Null
 python prototype/capture.py probe --port $port --seconds 15 | Tee-Object "$evidence/probe.txt"
@@ -26,32 +26,32 @@ if (-not (Test-Path "$evidence/field_notes.md")) {
 }
 ```
 
-预检 `status: ok` 后进入预跑。`review` 时把 `issues` 和 `board_messages` 同探针输出留存，核对端口、接线和烧录。换采集日时重新设置 `$day` 和 `$evidence`，为当天留存预检与现场记录。[现场记录模板](../experiments/bench_run_record.md)
+Start the pilots after preflight reports `status: ok`. For `review`, keep the `issues` and `board_messages` with the probe output and check the port, wiring, and upload. Reset `$day` and `$evidence` for each collection day to retain its own preflight output and bench notes. [Bench record template](../experiments/bench_run_record.md)
 
-## 2. 每轮按同一节奏打点
+## 2. Mark events consistently
 
-下方秒数从本轮 `start` 算起。终端在 100、200、300 秒附近提示。操作后立即输入命令并回车，等待确认。每次尽量用同样的手部动作。
+The times below are relative to the current run's `start` marker. The terminal prompts near 100, 200, and 300 seconds. Enter the command immediately after the action and wait for confirmation. Keep hand movements as consistent as possible.
 
-| 时间 | 操作 |
+| Time | Action |
 | --- | --- |
-| 开始前 | 传感器在洁净空气中稳定，杯子在固定点位外。输入 `note 内容` 补记预热、装置和异常。 |
-| 0 秒 | 输入 `start`，保持杯子在点位外。 |
-| 50–90 秒 | 保持气流与摆放，作为基线窗口。 |
-| 约 100 秒 | 放入当轮杯子，输入 `placed`。 |
-| 约 200 秒 | 移除杯子，输入 `removed`。 |
-| 至少 300 秒 | 保留恢复数据并输入 `end`。必要时延长记录，等气阻和温湿度稳定后再开下一轮。 |
+| Before the run | Stabilize the sensor in clean air and keep the cup away from the marked position. Use `note <details>` to record warm-up, setup, and anomalies. |
+| 0 s | Enter `start` while keeping the cup away from the marked position. |
+| 50–90 s | Keep airflow and positioning steady for the baseline window. |
+| About 100 s | Place the cup for the current condition and enter `placed`. |
+| About 200 s | Remove the cup and enter `removed`. |
+| At least 300 s | Keep the recovery data and enter `end`. Record longer if needed and wait for gas resistance, humidity, and temperature to stabilize before starting the next run. |
 
-`serial.txt` 保留原始串口和诊断，`trial.json` 保留板端打点、前后夹帧和备注，`measurements.csv` 保存有效测量。`complete` 表示通过时间与连续性的基本检查。每轮再用 [`demo.html`](../prototype/demo.html) 导入同目录下的 `measurements.csv` 和 `trial.json`，看基线、放样、撤样、恢复和异常。板端复位、掉线、漏标、临时换气或台架碰动时保留现有目录，记录原因。采集尚在运行可输入 `abort 原因`；恢复连接后重新预检和预热，用新 ID 重采。
+`serial.txt` holds raw serial output and diagnostics. `trial.json` holds board-time markers, the readings bracketing each event, and notes. `measurements.csv` holds valid readings. A status of `complete` indicates that the trial passes basic timing and continuity checks. Import `measurements.csv` and `trial.json` from the same directory into [the replay prototype](../prototype/demo.html) to inspect the baseline, placement, removal, recovery, and anomalies for each run. If the board resets, the connection drops, a marker is missed, airflow changes, or the bench moves, preserve the directory and record the reason. If capture is still running, enter `abort <reason>`. Reconnect, repeat preflight and warm-up, and collect the replacement under a new ID.
 
-## 3. 三次预跑
+## 3. Run three pilots
 
-| 样次 | 条件 | 当轮观察 |
+| Trial | Condition | Observations |
 | --- | --- | --- |
-| `pilot01` | `dry_sham`，放干净空杯 | 杯子远离时看清洁空气基线。做一遍完整动作，观察空杯和手部运动对读数的影响。 |
-| `pilot02` | `orange_peel`，放新鲜橙皮 | 试定橙皮用量和摆放朝向，记录切好到放入的时间。撤样后观察气阻和湿度回落，记下恢复所需的实际时间。 |
-| `pilot03` | `dry_sham`，仍用 `pilot01` 的空杯 | 等 `pilot02` 保存完成后，练习一次重连。重新打开采集并等稳定后开始，确认新会话的板端时间与打点完整，复核重连后清洁空气基线。 |
+| `pilot01` | `dry_sham`, clean empty cup | Inspect the clean-air baseline with the cup away from the fixture. Rehearse the complete sequence and check for effects from the empty cup and hand movement. |
+| `pilot02` | `orange_peel`, fresh orange peel | Select the amount and orientation and record the time from preparation to placement. After removal, observe the return of gas resistance and humidity and record the actual recovery time. |
+| `pilot03` | `dry_sham`, same empty cup as `pilot01` | After saving `pilot02`, practice reconnecting. Resume capture and wait for stabilization. Confirm that the new session has valid board times and markers, then review the clean-air baseline after reconnecting. |
 
-每次改 `$id` 和 `$label`，其余沿用开台变量。`--day-id` 使用实际采集日期。
+Set `$id` and `$label` for each run and reuse the bench setup values for the other options. Use the actual date for `--day-id`.
 
 ```powershell
 $id = 'pilot01'
@@ -60,68 +60,68 @@ python prototype/capture.py capture --port $port --trial-id $id --day-id $day --
 python ml/review_sessions.py --sessions data/pilot_sessions --output-dir data/processed/pilot_review
 ```
 
-3 次都有完整日志与可回放的四个动作才转正式采集。用回放和 `trial_review.csv` 一起核对 50–90 秒气阻趋势、温湿度和各次恢复。把实际装置、预热与恢复判断写在现场记录里。条件明显不稳时先解决原因，再用新编号补足预跑。每次复位后的稳定性按实际读数判断。
+Start formal collection once all three pilots have complete logs and all four replayable action markers. Use the replay and `trial_review.csv` together to check the 50–90 second gas-resistance trend, temperature, humidity, and recovery. Record the actual setup and the warm-up and recovery criteria in the bench notes. Resolve obvious instability before repeating a pilot with a new ID. Check stability from the measured values after each reset.
 
-## 4. 正式采集及湿度对照
+## 4. Paired collection and humidity controls
 
-**10 对橙皮／干空白。** 按 [已排好的 10 对顺序](paired_collection_plan.csv)做。表内两种先后各 5 组，计划分四天完成。每组两轮共用实际 `day_id` 和 `block_id`，各用自己的 `trial_id`。两轮之间让传感器恢复。每次用新鲜橙皮，按预跑确定的用量（称量或面积）和朝向放置。干空白复现放杯与移杯动作。保持几何和通风条件。
+**Ten orange-peel/dry-sham pairs.** Follow the [scheduled order](paired_collection_plan.csv), with five pairs in each order over four planned collection days. Both trials in a block share an actual `day_id` and `block_id` and have separate `trial_id` values. Allow recovery between trials. Use fresh orange peel each time with the amount by mass or area and the orientation chosen in the pilots. For the dry sham, repeat the cup placement and removal motions. Keep the geometry and ventilation fixed.
 
 ```powershell
 $row = Import-Csv docs/paired_collection_plan.csv | Where-Object trial_id -eq 'b01_orange_01'
 python prototype/capture.py capture --port $port --trial-id $row.trial_id --label $row.label --day-id $day --block-id $row.block_id --sensor-id $sensor --fixture-id $fixture --firmware-id $firmware
 ```
 
-每次换成表内下一轮 `trial_id`；日期调整时记录实际日，并在同日完成组内两轮。失败记录保留。补采使用新 `trial_id`，例如 `b01_orange_02`。若需跨日或必须改变整组条件，按原组内顺序重做，换新 `block_id`，在记录中对应原组。审查时每个入选组只选一轮橙皮和一轮干空白。
+Select the next scheduled `trial_id` for each run. If the date changes, record the actual date and complete both runs of the block on that day. Keep failed records and use a new ID for a repeat, such as `b01_orange_02`. If the runs must be moved to a different day or the entire block must change conditions, repeat the pair in its original order under a new block ID and link it to the original in the notes. During review, select one orange-peel run and one dry-sham run per accepted block.
 
-**随后做 3–5 轮纯湿度。** 先用 [质检工具](../ml/review_sessions.py)提取配对橙皮的基线相对湿度、暴露峰值相对基线的变化（单位为百分点），以及放样后每 15 秒段的平均变化。结合回放看峰值出现时间和温度走势。
+**Then collect three to five humidity-only runs.** Use the [quality review tool](../ml/review_sessions.py) to extract orange-peel baseline relative humidity, peak change from baseline in percentage points, and mean changes in 15-second intervals after placement. Use the replay to check when humidity peaks and how temperature changes.
 
 ```powershell
 python ml/review_sessions.py --sessions data/sessions --output-dir data/processed/paired_review
 ```
 
-以配对橙皮实测湿度变化的低、中、高区间指导 `hum01` 至 `hum03` 三轮，`hum04`、`hum05` 用于补覆盖缺口或复查异常。可试用同规格杯装室温清水，通过调整水面暴露面积形成不同量级。沿用台架、位置和放样动作，让液面与传感器开孔保持间距。用标签 `humidity_only`，每轮用独立 `trial_id` 和 `block_id`，输出到 `data/sessions`。最后以实测曲线核对湿度覆盖，记录未覆盖的区间及当时温度。[规程 013](../experiments/013_orange_control_protocol.md)
+Use the low, middle, and high ranges of measured orange-peel humidity changes to set `hum01` through `hum03`. Reserve `hum04` and `hum05` for coverage gaps or anomalies. Try room-temperature water in an identical cup and adjust the exposed surface area for different levels. Keep the fixture, position, and placement sequence the same, with clearance between the liquid surface and the aperture. Use the `humidity_only` label, with a unique `trial_id` and `block_id` per run, and write sessions to `data/sessions`. Check humidity coverage against the measured traces and record the uncovered ranges and the temperature. [Protocol 013](../experiments/013_orange_control_protocol.md)
 
 ```powershell
 python ml/review_sessions.py --sessions data/sessions --output-dir data/processed/development_review
 ```
 
-把现场记录、`trial_review.csv` 和 `humidity_coverage.json` 交给 Codex。根据运行状态、基线和现场备注，在 `review_decisions_template.csv` 的副本填写 `include`／`exclude` 与原因。成对记录同时核对，原始会话保留供追溯。将已填写的副本保存为 `data/processed/development_decisions.csv`，再生成审核通过的训练清单。
+Share the bench notes, `trial_review.csv`, and `humidity_coverage.json` with Codex. Review status, baseline, and bench notes, then record `include` or `exclude` and the reason in a copy of `review_decisions_template.csv`. Review both runs in each pair together and retain raw sessions for traceability. Save the completed copy as `data/processed/development_decisions.csv`, then generate the approved training manifest.
 
 ```powershell
 python ml/review_sessions.py --sessions data/sessions --output-dir data/processed/approved_development --decisions data/processed/development_decisions.csv
 python ml/train_baseline.py data/processed/approved_development/training_manifest.csv --classes orange_peel dry_sham --output-dir ml/results
 ```
 
-至少确认 10 个合格配对来自 4 个采集日，再用最后一条命令训练正式开发模型。检查 `summary.json` 的配对计数和逐日分布，以及 `humidity_coverage.json` 中未覆盖的湿度区间。湿度范围重叠只表示多轮的范围覆盖，实际比较继续看回放中的湿度时序和温度。
+Confirm at least ten approved pairs over four collection days before training the development model. Check pair counts and day distributions in `summary.json` and any gaps in `humidity_coverage.json`. Overlap in the humidity ranges shows coverage across runs. Use the replay to compare humidity timing and temperature directly.
 
-## 5. 盲测采集与交接
+## 5. Blind collection and handoff
 
-训练完成后，用 [盲测工具](../ml/blind_validation.py)冻结模型和拒识规则，记下输出的 `policy_sha256`。
+After training, use the [blind validation tool](../ml/blind_validation.py) to freeze the model and abstention policy. Record the resulting `policy_sha256`.
 
 ```powershell
 python ml/blind_validation.py freeze ml/results/model.joblib ml/frozen
 ```
 
-操作者在至少两个开发集未用过的日期，采至少 3 个完整新配对。每对的两轮用同一实际日和唯一组 ID。随机决定每对先后，采用 `blind01_a`、`blind01_b` 等中性编号。真实条件仍通过 `--label` 录入，会话放入 `--sessions data/blind_sessions`，可另采湿度挑战。现场记录留在操作者侧，含试验名称的原图和原日志在预测锁定后交给复核方。
+The operator collects at least three complete new pairs on at least two dates held out from development. Use one actual date and a unique block ID for each pair. Randomize within-pair order and use neutral IDs like `blind01_a` and `blind01_b`. Set the true condition with `--label` and store sessions in `--sessions data/blind_sessions`. Additional humidity challenges are optional. The operator keeps the bench notes and shares labeled photos and raw logs after predictions are locked.
 
-采完生成操作者清单，按盲测前冻结的规则核对基线和现场异常。若有标记完整但因现场异常需排除的记录，保存原始会话，并在同目录的清单副本筛出审核合格记录。补齐受影响的配对后才交给预测侧。准备盲包时传入审核过的清单文件名。
+Generate an operator manifest after collection and review baseline and bench anomalies using the pre-frozen rules. If a session has complete markers but a bench issue requires exclusion, retain it and filter the manifest copy in the same directory to reviewed runs. Fill any affected pairs before sending the data to the predictor. Pass the reviewed manifest filename when preparing the blind packet.
 
 ```powershell
 python prototype/capture.py manifest --sessions data/blind_sessions --output data/processed/blind_operator_manifest.csv
 python ml/blind_validation.py prepare data/processed/blind_operator_manifest.csv ml/blind_packet data/processed/blind_truth.csv
 ```
 
-预测侧只收到 `ml/blind_packet`、冻结的模型目录和冻结时留存的策略摘要。程序给每个样次和对照组分配中性别名。操作者保管 `blind_truth.csv`（含 `trial_id,label,source_trial_id`）。用冻结时记录的摘要校验策略，预测完成后将预测文件摘要独立留存，再解盲。同一人操作时，照这个顺序锁定预测再打开真值清单。
+Give the prediction side only `ml/blind_packet`, the frozen model directory, and the digest recorded when the policy was frozen. The tool assigns neutral aliases to trials and blocks. The operator retains `blind_truth.csv` with `trial_id,label,source_trial_id`. Verify the policy using the recorded digest and independently save the prediction file digest before unblinding. If one person handles both roles, lock predictions in this order before opening the ground-truth manifest.
 
 ```powershell
-$PolicySha256 = '这里粘贴冻结时留存的策略摘要'
+$PolicySha256 = 'paste_the_frozen_policy_digest'
 python ml/blind_validation.py predict ml/frozen ml/blind_packet/manifest.csv ml/blind_predictions.json --policy-sha256 $PolicySha256
-$PredictionSha256 = '这里粘贴解盲前留存的 64 个十六进制字符'
+$PredictionSha256 = 'paste_the_64_hex_characters_saved_before_unblinding'
 python ml/blind_validation.py reveal ml/frozen ml/blind_predictions.json data/processed/blind_truth.csv ml/blind_evaluation.json --predictions-sha256 $PredictionSha256
 ```
 
-## 先交回的资料
+## Evidence to share
 
-- **第一次上台架后**交回 `data/bench_notes/<日期>` 的预检与现场记录、带尺寸的顶视／侧视图片或草图，以及三个预跑会话目录。遇到问题，连同中断轮和重复编号关系交回。
-- **正式采集后**交回 `data/sessions` 与相应的现场记录、复核决定和湿度覆盖报告。把供电、换气、距离、样品量和意外动作写在实测发生的当轮。
-- **盲测时**先交盲包和冻结模型。预测文件与摘要留存后，再交真值与原始盲测会话供复核。
+- **After the first bench session**, share preflight results and bench notes in `data/bench_notes/<date>`, dimensioned top and side photos or sketches, and the three pilot session directories. Include interrupted runs and the mappings to replacement IDs if there were issues.
+- **After formal collection**, share `data/sessions`, the associated bench notes and review decisions, and the humidity coverage report. Record power, air exchange, distance, sample amount, and unexpected actions with the affected trial.
+- **During blind validation**, share the blind packet and frozen model first. After saving predictions and their digest, share the true labels and original blind sessions for review.

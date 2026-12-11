@@ -9,14 +9,14 @@ const gasPlot = byId("gas-plot");
 const humidityPlot = byId("humidity-plot");
 const charts = [[gasPlot, 1, 1000, "#bd4718"], [humidityPlot, 2, 1, "#316a60"]];
 const historyNotes = {
-  orange_002: "放入时间约为 120 s。手工时间标记存在不确定性。",
-  orange_003: "源文件只保留了约 23 s 暴露前数据，横轴从首条留存读数开始。",
-  orange_006: "试验开始时关闭了空调。",
-  orange_008: "这轮出现了较大的湿度变化。",
-  orange_009: "源数据清理时剔除了一条重启前残留记录。",
-  orange_010: "源数据清理时剔除了一条重启前残留记录。实验笔记记录了橙皮放置时长和移动的影响。",
+  orange_002: "The sample was placed at about 120 s. Manual timing is approximate.",
+  orange_003: "The source retains about 23 s of data before exposure. The time axis starts at the first retained reading.",
+  orange_006: "The air conditioner was switched off at the start of the trial.",
+  orange_008: "This trial showed a larger change in humidity.",
+  orange_009: "One leftover reading from before a restart was removed during data cleaning.",
+  orange_010: "One leftover reading from before a restart was removed during data cleaning. The trial notes record the effects of how long the orange peel was in place and how it was moved.",
 };
-const labels = { orange_peel: "橙皮", dry_sham: "干空白", humidity_only: "湿度对照" };
+const labels = { orange_peel: "Orange peel", dry_sham: "Dry blank", humidity_only: "Humidity control" };
 let trial;
 let frame;
 
@@ -37,12 +37,12 @@ function selectTrial(key) {
   selector.value = key;
   cursor.max = trial.samples.length - 1;
   cursor.value = 0;
-  byId("source").textContent = trial.imported ? "本地导入" : "历史实测";
-  byId("plot-title").textContent = trial.imported ? `${trial.label ?? "串口"}试验` : "橙皮试验";
+  byId("source").textContent = trial.imported ? "Local import" : "Recorded trial";
+  byId("plot-title").textContent = trial.imported ? `${trial.label ?? "Serial"} trial` : "Orange-peel trial";
   byId("drop").textContent = format(trial.gasDrop, "%");
   byId("peak-humidity").textContent = format(trial.peakHumidity, "pp");
   byId("min-humidity").textContent = format(trial.humidityAtMinimum, "pp");
-  byId("trial-note").textContent = trial.note ?? historyNotes[trial.id] ?? "湿度变化以相对湿度的百分点计。";
+  byId("trial-note").textContent = trial.note ?? historyNotes[trial.id] ?? "Humidity changes are reported in percentage points of relative humidity.";
   document.querySelectorAll(".trials button").forEach((entry) => {
     entry.setAttribute("aria-pressed", String(entry.dataset.trial === key));
   });
@@ -51,10 +51,10 @@ function selectTrial(key) {
 
 function phaseAt(clock) {
   if (!trial.exposure) return "";
-  if (clock >= trial.exposure[1]) return "恢复";
-  if (clock >= trial.exposure[0]) return "暴露";
-  if (trial.baseline && clock >= trial.baseline[0] && clock < trial.baseline[1]) return "基线";
-  return "暴露前";
+  if (clock >= trial.exposure[1]) return "Recovery";
+  if (clock >= trial.exposure[0]) return "Exposure";
+  if (trial.baseline && clock >= trial.baseline[0] && clock < trial.baseline[1]) return "Baseline";
+  return "Pre-exposure";
 }
 
 function chartBounds(width, height) {
@@ -177,7 +177,7 @@ function findNearest(target) {
 function pause() {
   if (frame !== undefined) cancelAnimationFrame(frame);
   frame = undefined;
-  play.textContent = "播放";
+  play.textContent = "Play";
 }
 
 function start() {
@@ -189,7 +189,7 @@ function start() {
   const from = trial.samples[Number(cursor.value)][0];
   const to = trial.samples.at(-1)[0];
   const started = performance.now();
-  play.textContent = "暂停";
+  play.textContent = "Pause";
   function step(now) {
     const clock = Math.min(to, from + (now - started) * 24);
     const next = findNearest(clock);
@@ -206,17 +206,17 @@ function start() {
 function parseCsv(text) {
   const split = (line) => line.split(",").map((field) => field.trim().replace(/^"(.*)"$/, "$1"));
   const lines = text.trim().split(/\r?\n/).filter((line) => line.trim() && !line.trim().startsWith("#"));
-  if (lines.length < 3) throw new Error("CSV 至少需要表头和两条读数。");
+  if (lines.length < 3) throw new Error("The CSV requires a header and at least two readings.");
   const names = split(lines.shift());
   const columns = ["elapsed_ms", "gas_ohm", "humidity_pct", "temp_c"].map((name) => names.indexOf(name));
-  if (columns.includes(-1)) throw new Error("CSV 需要 elapsed_ms、gas_ohm、humidity_pct、temp_c 四列。");
+  if (columns.includes(-1)) throw new Error("The CSV requires elapsed_ms, gas_ohm, humidity_pct, and temp_c columns.");
   let last = -1;
   return lines.map((line, index) => {
     const fields = split(line);
     const point = columns.map((column) => fields[column] ? Number(fields[column]) : NaN);
     const [clock, gas, humidity] = point;
     if (!point.every(Number.isFinite) || !Number.isSafeInteger(clock) || clock <= last || gas <= 0 || humidity < 0 || humidity > 100) {
-      throw new Error(`第 ${index + 1} 条读数无效，或板上时间重复、回退。`);
+      throw new Error(`Reading ${index + 1} is invalid or its board timestamp is repeated or out of order.`);
     }
     last = clock;
     return point;
@@ -224,18 +224,18 @@ function parseCsv(text) {
 }
 
 function summarizeImport(samples, metadata) {
-  if (!metadata) return { note: "同时选择本轮的 measurements.csv 与 trial.json，可查看阶段窗口和响应指标。" };
+  if (!metadata) return { note: "Select both measurements.csv and trial.json from the same session to view phase windows and response metrics." };
   const baseline = metadata.baseline_window_ms;
   const exposure = [metadata.markers?.placed?.estimate_ms, metadata.markers?.removed?.estimate_ms];
   const first = samples[0][0];
   const last = samples.at(-1)[0];
   if (!Array.isArray(baseline) || baseline.length !== 2 || ![...baseline, ...exposure].every(Number.isFinite)
       || !(first <= baseline[0] && baseline[0] < baseline[1] && baseline[1] <= exposure[0] && exposure[0] < exposure[1] && exposure[1] <= last)) {
-    return { note: "本轮打点缺失或超出 CSV 范围，已显示原始读数。" };
+    return { note: "This trial has missing markers or markers outside the CSV time range. The chart shows the raw readings." };
   }
   const before = samples.filter(([time]) => time >= baseline[0] && time < baseline[1]);
   const during = samples.filter(([time]) => time >= exposure[0] && time <= exposure[1]);
-  if (!before.length || !during.length) return { baseline, exposure, note: "窗口内缺少足够的读数。" };
+  if (!before.length || !during.length) return { baseline, exposure, note: "The baseline or exposure window has too few readings." };
   const mean = (column) => before.reduce((sum, point) => sum + point[column], 0) / before.length;
   const minimum = during.reduce((best, point) => point[1] < best[1] ? point : best);
   const peakHumidity = during.reduce((best, point) => Math.max(best, point[2]), -Infinity);
@@ -244,7 +244,7 @@ function summarizeImport(samples, metadata) {
     gasDrop: 100 * (1 - minimum[1] / mean(1)),
     peakHumidity: peakHumidity - mean(2),
     humidityAtMinimum: minimum[2] - mean(2),
-    note: metadata.status === "complete" ? "窗口来自同轮试验的手工打点。" : "这是待复核或中断的试验。",
+    note: metadata.status === "complete" ? "The windows use manual markers from this trial." : "This trial requires review or was interrupted.",
   };
 }
 
@@ -256,7 +256,7 @@ async function importFiles(event) {
   const csv = files.find((file) => file.name.toLowerCase().endsWith(".csv"));
   const metadata = files.find((file) => file.name.toLowerCase().endsWith(".json"));
   try {
-    if (!csv || files.length !== (metadata ? 2 : 1)) throw new Error("选择一份测量 CSV，可同时选择同轮的 trial.json。");
+    if (!csv || files.length !== (metadata ? 2 : 1)) throw new Error("Select one measurement CSV and, optionally, the trial.json from the same session.");
     const samples = parseCsv(await csv.text());
     const meta = metadata ? JSON.parse(await metadata.text()) : null;
     const id = meta?.trial_id ?? csv.name.replace(/\.csv$/i, "");
@@ -264,9 +264,9 @@ async function importFiles(event) {
     if (!trials.has(key)) makeOption(key, id);
     trials.set(key, { ...summarizeImport(samples, meta), id, samples, imported: true, label: labels[meta?.label] });
     selectTrial(key);
-    feedback.textContent = `已导入 ${id}，共 ${samples.length} 条读数。`;
+    feedback.textContent = `Imported ${id} with ${samples.length} readings.`;
   } catch (error) {
-    feedback.textContent = `导入失败。${error.message}`;
+    feedback.textContent = `Import failed. ${error.message}`;
   }
   feedback.hidden = false;
 }
@@ -276,7 +276,7 @@ for (const trial of window.ORANGE_TRIALS) {
   const entry = document.createElement("button");
   entry.type = "button";
   entry.dataset.trial = trial.id;
-  entry.setAttribute("aria-label", `${trial.id}，气阻下降 ${format(trial.gasDrop, "%")}`);
+  entry.setAttribute("aria-label", `${trial.id}, gas resistance drop ${format(trial.gasDrop, "%")}`);
   const name = document.createElement("span");
   name.textContent = trial.id.slice(-3);
   const bar = document.createElement("span");

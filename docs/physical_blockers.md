@@ -1,20 +1,20 @@
-# 电子鼻现场交接与待解决问题
+# Electronic Nose Bench Handoff and Open Items
 
-2026 年 12 月 3 日核对。Windows 当前只识别到蓝牙串口。项目中有 10 次历史橙皮实测，新的预跑、配对、湿度对照和盲测会话还未入库。下一步是拿到原有器材，搭台并让开发板通过 USB 串口预检。可以先用家里的小面包板和定位标记做预跑。
+On December 3, 2026, Windows listed only Bluetooth serial ports. The repository contains ten historical orange-peel runs. The new pilot, paired, humidity-control, and blinded sessions had yet to be added. The first step is to assemble the existing hardware and pass the USB serial preflight. The small breadboard and marked positions on the bench are enough for the pilots.
 
-| 顺序 | 需要人在现场完成的事 | 完成后交回的证据 | 数据或证据到位后可推进的工作 |
+| Order | Work at the bench | Evidence to record | Work enabled by the evidence |
 | --- | --- | --- | --- |
-| 1 | **确认实物尺寸和固定方式。** 量面包板 X/Y、装好后 BME688 开孔距面包板左前角的 X/Y、杯底定位处外径。实装记录开孔到杯中心的水平距和高差。有打印条件再确认打印机可用范围，试插样品托和定位销。 | 带尺子的俯视、侧视图或尺寸草图。若已试打，补记松紧、线缆和杯托干涉。 | 按实测尺寸导出匹配的 STL，更新量具或孔隙。可先用桌面定位跑通采样。 |
-| 2 | **接线和上板。** 断电按接线图接四根线，插数据 USB，辨认新增端口。用扫描草图核对地址，烧录 logger 并运行 115200 串口预检。 | 实际设备与端口、I²C 地址、固件版本、`probe.txt`。若失败，保留输出与接线照片。 | 根据症状区分端口、供电、I²C 或固件问题，复核成功连读。 |
-| 3 | **做三次预跑。** 干空白、橙皮、重连后的干空白。每次完整打点并记录预热、洁净空气置换、通风和撤样后恢复。保持同一档位，记录橙皮用量和切后等待。 | 三个会话目录、现场记录及失败样次的原日志。至少包含 `serial.txt`、`trial.json` 与 `measurements.csv`。 | 计算基线波动和恢复，确定后续使用的预热、稳定性判断和样品设置。 |
-| 4 | **采 10 对橙皮／干空白。** 依排班用新鲜橙皮和专用空杯，同一对保持同日、同几何和相同操作。覆盖至少 4 个采集日，异常后补采。 | `data/sessions` 会话、当天现场记录和异常说明。 | 审核重复与缺测、做配对差值和按天分组评估。 |
-| 5 | **采 3–5 轮纯湿度对照。** 同台架、同动作。根据配对橙皮的实际湿度轨迹安排对照，记录湿度源、温度和覆盖缺口。 | 湿度对照会话及实际条件。 | 判断湿度范围和早期轨迹覆盖，结合气阻与环境基线，冻结二分类模型或据证据限定演示内容。 |
-| 6 | **冻结后采跨日盲测。** 在至少 2 个新日期采至少 3 对，必要时加湿度挑战。操作者保管真实标签，先交脱敏数据。预测文件的摘要留存后再交真值。 | 盲测包、独立保管的真值表与实际日期。预测封存后交真值和盲测原始会话。 | 对已冻结的结果计分，报告平衡准确率、各类召回、拒识和湿度挑战误判。 |
-| 7 | **做一次现场验收。** 实际操作插板、放样、撤样和回放。分类演示范围按盲测结果确定。 | 一次完整演示会话、环境与异常记录。 | 汇总可重复结果和下阶段改动。后续若做咖啡、薄荷，需另采四类跨日数据并保留新日期测试。 |
+| 1 | **Confirm dimensions and mounting.** Measure breadboard X/Y, the X/Y location of the installed BME688 aperture from the front-left corner, and the cup diameter at the retaining ring. Measure the horizontal aperture-to-cup-center distance and the height difference in the assembled fixture. If printing, check the available print area and try fitting the sample carrier and locating pins. | Top and side views with a ruler, or a dimensioned sketch. For trial prints, also record the fit, cable clearance, and cup-carrier interference. | Export STLs from the measured dimensions and adjust the fixture or clearances. Try sampling with marked positions on the bench first. |
+| 2 | **Wire and connect the board.** With power off, connect the four wires as shown in the wiring diagram. Connect a USB data cable, identify the new serial port, scan for the I2C address, upload the logger, and run the serial preflight at 115200 baud. | Device and port, I2C address, firmware version, and `probe.txt`. If the check fails, keep the output and a wiring photo. | Isolate port, power, I2C, or firmware issues and confirm continuous readings. |
+| 3 | **Make three pilot runs.** Run a dry sham, orange peel, and another dry sham after reconnecting. Mark all events and record warm-up, clean-air exchange, ventilation, and recovery. Use one distance setting. Record the amount of orange peel and the wait after cutting it. | Three session directories, bench notes, and raw logs for any failures. Each session includes at least `serial.txt`, `trial.json`, and `measurements.csv`. | Calculate baseline variation and recovery, then choose warm-up and stability criteria and fix the sample setup for later runs. |
+| 4 | **Collect ten orange-peel/dry-sham pairs.** Follow the schedule. Use fresh orange peel and a dedicated empty cup. Keep each pair on the same day with the same geometry and handling. Cover at least four collection days and repeat failed runs. | Sessions in `data/sessions`, daily bench notes, and records of anomalies. | Review repeats and missing data, compare paired differences, and evaluate results grouped by day. |
+| 5 | **Collect three to five humidity-only controls.** Keep the fixture and handling the same. Use measured orange-trial humidity curves to select control levels. Record the humidity source, temperature, and coverage gaps. | Humidity-control sessions and actual conditions. | Assess humidity-range and early-trajectory coverage alongside gas resistance and environmental baselines. Freeze the binary model or set the demo scope according to the evidence. |
+| 6 | **Run held-out blind tests after freezing.** Collect at least three pairs on at least two new days. Add humidity challenges if needed. The operator keeps the true labels and shares only the anonymized data at first. Share the labels after recording the prediction file digest. | Blind packet, separately held labels, and actual dates. Share labels and raw blind sessions after locking predictions. | Score the frozen predictions and report balanced accuracy, per-class recall, abstentions, and false positives on humidity challenges. |
+| 7 | **Complete an on-site acceptance run.** Connect the board, place and remove the sample, and replay the run. Use blind-test results to determine what to include in the classification demonstration. | One complete demo session with environmental conditions and anomalies. | Summarize repeatable results and changes for the next phase. Extensions to coffee and peppermint require new four-class data over multiple days and held-out testing on new dates. |
 
-## 先做哪一步
+## First steps
 
-只需先完成表中前两项，用现有小面包板搭好后运行一次串口预检。若暂时找不到串口，把设备插拔前后列表和 `probe.txt` 发回即可排查。预检通过再做三次预跑，打印件可以随后确认实物尺寸再加工。
+Complete the first two rows using the available small breadboard, then run the serial preflight. If the port does not appear, share the port lists before and after connecting the board and the contents of `probe.txt`. Once preflight passes, run the three pilots. You can print parts after confirming the physical dimensions.
 
-- [现场采样手册](bench_runbook.md) · [现场记录模板](../experiments/bench_run_record.md)
-- [接线与 3D 打印](../hardware/prototype_v2/README.md) · [原阶段 DDL](project_ddl.md)
+- [Bench sampling guide](bench_runbook.md) and [bench record template](../experiments/bench_run_record.md)
+- [Wiring and 3D printing](../hardware/prototype_v2/README.md) and [project schedule](project_ddl.md)
